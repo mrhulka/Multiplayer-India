@@ -112,6 +112,8 @@ const api = {
     r.rounds = Math.min(MAX_ROUNDS, Math.max(MIN_ROUNDS, Math.round(+b.rounds) || ROUNDS));
     r.game = b.game; r.round = 0; r.deck = deal(b.game, r.rounds);
     for (const p of Object.values(r.players)) p.score = 0; ask(r); return {}; },
+  // host closes the room: every screen is told, then the room is gone (rejoining it finds nothing)
+  end(r, b) { host(r, b); clearTimeout(r.timer); r.clients.forEach(c => c.write('event: end\ndata: {}\n\n')); delete rooms[r.code]; return {}; },
   lobby(r, b) { host(r, b); clearTimeout(r.timer); Object.assign(r, { phase: 'lobby', q: null, reveal: null, answers: {}, round: 0 }); send(r); return {}; },
   answer(r, b) { if (r.phase !== 'question' || r.players[b.id]?.secret !== b.secret) throw 'not now';
     let g;

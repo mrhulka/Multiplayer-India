@@ -103,7 +103,15 @@ function connect(quiet) {
   lastSeen = Date.now();
   es.onmessage = e => { lastSeen = Date.now(); render(JSON.parse(e.data)); };
   es.addEventListener('ping', () => lastSeen = Date.now());
+  es.addEventListener('end', () => leave(isHost() ? '' : 'The host ended the game. Start your own?'));
   es.onerror = () => { if (es.readyState === 2) { const was = S; me = fresh(); save(); es = null; history.replaceState(null, '', '/'); home(quiet && !was ? '' : 'That room has ended. Start a new one?'); } };
+}
+function leave(msg) { es?.close(); es = null; S = null; key = null; clearInterval(tick); maps.forEach(m => m.remove()); maps = []; me = fresh(); save(); history.replaceState(null, '', '/'); home(msg); }
+async function endGame() {
+  if (!confirm('End the game for everyone? All players go back to the home page.')) return;
+  const r = await post('end', { room: me.room, token: me.token });
+  if (r.error && r.error !== 'no room') return toast('Couldn’t end the game. Try again.');
+  leave('');
 }
 // a phone that slept or switched apps can hold a dead connection without noticing: reconnect when the heartbeat stops
 setInterval(() => { if (es && Date.now() - lastSeen > 25000) connect(); }, 5000);
@@ -134,6 +142,7 @@ function syncChips(el, players, showDone) {
 }
 const mine = () => S.players.find(p => p.id === me.id);
 const lobbyBtn = () => isHost() ? '<button class="small ghost corner" id="lobby">Back to lobby</button>' : '';
+const endBtn = () => '<button class="small ghost" id="end">End game</button>';
 const lobbyInline = () => isHost() ? '<button class="small ghost" id="lobby">Back to lobby</button>' : '';
 const gname = s => `<span class="gname g-${s.game}"><span class="mini">${GLYPH[s.game]}</span>${GAMES[s.game].name}</span>`;
 const gameCards = () => `<div class="games">${Object.entries(GAMES).map(([g, x], i) => `<div class="game g-${g} rise" style="--d:${.1 + i * .06}s"><div class="game-head"><h2>${x.name}</h2><span class="glyph">${GLYPH[g]}</span></div><p class="blurb">${x.blurb}</p>
@@ -157,6 +166,7 @@ function draw(s) {
   app.classList.toggle('fit', !isTv() && s.phase === 'question' && (s.game === 'map' || s.game === 'dahi')); // map / option rounds: exactly one screen
   ({ lobby, question, reveal, final })[s.phase](s);
   $('#lobby') && ($('#lobby').onclick = () => post('lobby', { room: me.room, token: me.token }));
+  $('#end') && ($('#end').onclick = endGame);
   document.querySelectorAll('[data-game]').forEach(b => b.onclick = () => { const g = b.dataset.game, rounds = +$(`[data-rounds="${g}"]`).value;
     try { localStorage['dpg-rounds-' + g] = rounds; } catch {} post('start', { room: me.room, token: me.token, game: g, rounds }); });
   countUp();
@@ -166,14 +176,14 @@ function lobby(s) {
   const players = `<aside class="card stack players rise" style="--d:.1s"><div class="row"><h2>Players</h2><span class="muted" id="count"></span></div>${pills('list')}<p class="muted">New players pop in here the moment they join.</p></aside>`;
   const picker = `<div class="stack picker"><div class="row rise" style="--d:.05s"><h1 class="h-sec">Pick a game</h1><span class="muted">Set the rounds, then hit Start</span></div>${gameCards()}</div>`;
   if (isTv()) {
-    html(`<header class="site-head rise">${LOGO}<span class="muted">Hosted by ${esc(s.host || me.name)} · Same room</span></header>
+    html(`<header class="site-head rise">${LOGO}<span class="row"><span class="muted">Hosted by ${esc(s.host || me.name)} · Same room</span>${endBtn()}</span></header>
       <div class="lobby"><aside class="card stack join rise"><span class="label">Join on your phone</span><div class="qr" id="qr"></div>
         <p class="muted">or open <b style="color:var(--ink)">${esc(location.host)}</b> and type</p>
         <div class="tiles">${[...s.code].map((ch, i) => `<span class="pop" style="--d:${.1 + i * .08}s">${ch}</span>`).join('')}</div>
         <div class="far"><span class="label">Someone not in the room? Send the link</span>${shareBar(joinUrl(s.code), `Join my Lock It game! Room ${s.code}:`)}</div></aside>${picker}${players}</div>`);
     new QRCode($('#qr'), { text: joinUrl(s.code), width: 212, height: 212, colorDark: '#1C1A24', colorLight: '#FFFFFF' });
   } else if (isHost()) { // online host
-    html(`<header class="site-head rise">${LOGO}<span class="pill">Room ${s.code}</span></header>
+    html(`<header class="site-head rise">${LOGO}<span class="row"><span class="pill">Room ${s.code}</span>${endBtn()}</span></header>
       <div class="lobby"><aside class="card stack join invite rise"><h2>Invite your friends</h2><p class="muted">Send the link on any app. They can join from anywhere.</p>
         <input id="link" readonly value="${esc(joinUrl(s.code))}" aria-label="Invite link" onfocus="this.select()">${shareBar(joinUrl(s.code), `${me.name} invited you to play Lock It! Room ${s.code}:`)}</aside>${picker}${players}</div>`);
   } else {
