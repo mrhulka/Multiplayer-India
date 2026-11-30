@@ -21,6 +21,7 @@ const server = http.createServer((req, res) => {
       if (!game.adminOk(token)) return json(401, { error: 'sign in' });
       if (u.pathname === '/api/admin/logout') { game.adminLogout(token); return json(200, {}); }
       let ev = []; try { ev = fs.readFileSync(USAGE, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)); } catch {}
+      if (u.pathname === '/api/admin/forget') { fs.writeFileSync(USAGE, ev.filter(e => e.device !== String(b.device || '')).map(e => JSON.stringify(e) + '\n').join('')); return json(200, {}); }
       if (u.pathname === '/api/admin/clear') { fs.writeFileSync(USAGE, ev.filter(e => e.t > (+b.before || 0)).map(e => JSON.stringify(e) + '\n').join('')); return json(200, {}); }
       json(200, game.stats(ev));
     });

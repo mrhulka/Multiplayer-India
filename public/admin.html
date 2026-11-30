@@ -87,9 +87,13 @@ function draw(s) {
       <section class="card stack"><h2>Open rooms</h2>${s.live.length ? s.live.map(r => `<div class="room"><b>${esc(r.code)}</b><span class="muted">${r.play === 'tv' ? 'Same room' : 'Online'} · host ${esc(r.host)}</span>
         <span class="pill">${r.phase === 'lobby' ? 'In lobby' : esc(NAMES[r.game] || r.phase)}</span><span>${r.players.map(esc).join(', ') || '<span class="muted">nobody yet</span>'}</span></div>`).join('') : '<p class="muted">No rooms open right now.</p>'}</section>
     </div>
-    <section class="card stack"><h2>Who’s been playing</h2><p class="muted">One row per device, most recent first. Names are what people typed in.</p>
-      <div class="scroll"><table><thead><tr><th>Name</th><th>First visit</th><th>Last seen</th><th class="n">Days active</th><th class="n">Games joined</th><th class="n">Rooms hosted</th></tr></thead>
-      <tbody>${s.people.map(p => `<tr><td>${esc(p.name || '—')}</td><td>${when(p.first)}</td><td>${when(p.last)}</td><td class="n">${p.days}</td><td class="n">${p.joins}</td><td class="n">${p.hosted}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">No visits yet.</td></tr>'}</tbody></table></div></section>`;
+    <section class="card stack"><h2>Who’s been playing</h2><p class="muted">One row per device, most recent first. Names are what people typed in. Remove clears a test player and everything they did from these numbers.</p>
+      <div class="scroll"><table><thead><tr><th>Name</th><th>First visit</th><th>Last seen</th><th class="n">Days active</th><th class="n">Games joined</th><th class="n">Rooms hosted</th><th><span hidden>Remove</span></th></tr></thead>
+      <tbody>${s.people.map(p => `<tr><td>${esc(p.name || '—')}</td><td>${when(p.first)}</td><td>${when(p.last)}</td><td class="n">${p.days}</td><td class="n">${p.joins}</td><td class="n">${p.hosted}</td><td><button class="small ghost" data-forget="${esc(p.device)}" data-name="${esc(p.name || 'this player')}">Remove</button></td></tr>`).join('') || '<tr><td colspan="7" class="muted">No visits yet.</td></tr>'}</tbody></table></div></section>`;
+  document.querySelectorAll('[data-forget]').forEach(b => b.onclick = async () => {
+    if (!confirm(`Remove ${b.dataset.name} and their visits, rooms and games from the dashboard? This can’t be undone.`)) return;
+    b.disabled = true; await fetch('/api/admin/forget', { method: 'POST', headers: { 'x-admin-token': token }, body: JSON.stringify({ device: b.dataset.forget }) }).catch(() => {}); load();
+  });
   $('#out').onclick = () => { fetch('/api/admin/logout', { method: 'POST', headers: { 'x-admin-token': token } }).catch(() => {}); forget(); gate(); };
 }
 // hover / keyboard-focus tooltip for the bars

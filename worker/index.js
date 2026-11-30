@@ -45,6 +45,8 @@ export class Hub {
       if (u.pathname === '/api/admin/logout') { game.adminLogout(token); return json({}); }
       // clear the usage log up to a moment (e.g. test data); no button for it on purpose
       if (u.pathname === '/api/admin/clear' && req.method === 'POST') { const { before } = await req.json(); this.sql.exec('DELETE FROM ev WHERE t <= ?', +before || 0); return json({}); }
+      // the dashboard's Remove button: drop one device's visits, joins, rooms and games (test players)
+      if (u.pathname === '/api/admin/forget' && req.method === 'POST') { const { device } = await req.json(); this.sql.exec('DELETE FROM ev WHERE device = ?', String(device || '')); return json({}); }
       // ponytail: reads the whole log each time; fine for thousands of events, add SQL aggregates if it grows to millions
       return json(game.stats(this.sql.exec('SELECT * FROM ev ORDER BY t').toArray()));
     }

@@ -159,7 +159,7 @@ function stats(events, now = Date.now()) {
     if (e.kind === 'join' && e.device) x.players.add(e.device);
     if (e.kind === 'room') x.rooms++;
     if (e.kind === 'game') { x.games++; games[e.game] = (games[e.game] || 0) + 1; }
-    if (e.device) { const p = people[e.device] ||= { name: e.name, first: e.t, last: e.t, days: new Set(), joins: 0, hosted: 0 };
+    if (e.device) { const p = people[e.device] ||= { device: e.device, name: e.name, first: e.t, last: e.t, days: new Set(), joins: 0, hosted: 0 };
       if (e.name) p.name = e.name; p.last = Math.max(p.last, e.t); p.days.add(d); if (e.kind === 'join') p.joins++; if (e.kind === 'room') p.hosted++; }
   }
   const list = [];
