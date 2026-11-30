@@ -967,3 +967,6 @@ for (const [k, at] of [['num', 0], ['face', 1], ['dahi', 0]]) {
   const have = new Set(exports[k].map(q => same(q[at])));
   exports[k].push(...more[k].filter(q => !have.has(same(q[at]))));
 }
+// Pehchaan Kaun: cinematographer / editor / screenplay / score credits were too obscure for a party game
+exports.face = exports.face.filter(q => !/cinematographer|edited|screenplay|shot much|score for/i.test(q[1]));
+exports.face.push(...require('./questions-face-new')); // new-age set, dealt at ~80% of each game

@@ -22,7 +22,13 @@ const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = randIn
 function deal(game, n = ROUNDS) {
   const used = new Set(seen[game] ||= []);
   let fresh = Q[game].filter(q => !used.has(keyOf(game, q)));
-  if (fresh.length < n) { seen[game] = []; fresh = [...Q[game]]; } // bank exhausted: start a new cycle
+  const want = game === 'face' ? Math.round(n * 0.8) : 0; // Pehchaan Kaun: ~80% new-age (q.recent), ~20% older
+  if (fresh.length < n || fresh.filter(q => q.recent).length < want) { seen[game] = []; fresh = [...Q[game]]; } // bank (or new-age pool) used up: new cycle
+  if (want) {
+    const nu = shuffle(fresh.filter(q => q.recent)), old = shuffle(fresh.filter(q => !q.recent));
+    const k = Math.min(nu.length, Math.max(n - old.length, want));
+    return shuffle([...nu.slice(0, k), ...old.slice(0, n - k)]);
+  }
   return shuffle(fresh).slice(0, n);
 }
 const markSeen = (game, q) => { seen[game].push(keyOf(game, q)); saveSeen(seen); }; // ponytail: in-memory rooms, lost on restart; add a store if games must survive deploys

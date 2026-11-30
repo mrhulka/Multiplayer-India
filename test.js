@@ -46,6 +46,9 @@ const { api, getRoom } = require('./game');
   assert.strictEqual(r.phase, 'brief'); call('go', { room: code, token }); assert.strictEqual(r.phase, 'question'); assert.strictEqual(r.mode, 'pin');
   call('lobby', { room: code, token }); }
 
+// Pehchaan Kaun deals ~80% new-age questions
+{ const d = deal('face'); assert.strictEqual(d.filter(q => q.recent).length, Math.round(ROUNDS * 0.8)); }
+
 // question bank sanity
 const dup = a => a.filter((x, i) => a.indexOf(x) !== i);
 assert.deepStrictEqual(dup(Q.map.map(p => p.name)), []);
@@ -63,8 +66,8 @@ assert.deepStrictEqual(missing, [], 'photos missing: ' + missing.join(', '));
 
 // no repeats until the whole bank has been dealt, then it cycles
 for (const [game, key] of [['map', q => q.name], ['num', q => q[0]], ['face', q => q[1]], ['dahi', q => q[0]]]) {
-  const asked = new Set(), games = Math.floor(Q[game].length / ROUNDS);
+  const asked = new Set(), games = game === 'face' ? Math.floor(Q.face.filter(q => q.recent).length / Math.round(ROUNDS * 0.8)) : Math.floor(Q[game].length / ROUNDS);
   for (let g = 0; g < games; g++) for (const q of deal(game)) { assert(!asked.has(key(q)), 'repeat: ' + key(q)); asked.add(key(q)); markSeen(game, q); }
   assert.strictEqual(deal(game).length, ROUNDS); // exhausted → fresh cycle
 }
-console.log(`ok · ${Q.map.length} places · ${Q.num.length} Andaaza · ${Q.face.length} celebrities · ${Q.dahi.length} puzzles (at 8 rounds: ${[Q.map, Q.num, Q.face, Q.dahi].map(b => Math.floor(b.length / ROUNDS)).join(' / ')} games with no repeats)`);
+console.log(`ok · ${Q.map.length} places · ${Q.num.length} Andaaza · ${Q.face.length} celebrities · ${Q.dahi.length} puzzles (at 8 rounds: ${[Q.map, Q.num, Q.dahi].map(b => Math.floor(b.length / ROUNDS)).join(' / ')} / ${Math.floor(Q.face.filter(q => q.recent).length / Math.round(ROUNDS * 0.8))} games with no repeats; AtaaPataa / Andaaza / Dahi / Pehchaan Kaun)`);
