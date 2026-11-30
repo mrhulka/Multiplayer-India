@@ -2,7 +2,7 @@
 <title>Lock It · Admin</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Inter:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="/style.css">
+<link rel="icon" type="image/png" href="/icon.png"><link rel="apple-touch-icon" href="/icon.png"><link rel="stylesheet" href="/style.css">
 <style>
   #app { max-width: 1240px; }
   .tiles4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 14px; }
@@ -35,7 +35,7 @@
 const $ = q => document.querySelector(q), app = $('#app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const NAMES = { map: 'AtaaPataa', num: 'Andaaza Apna Apna', face: 'Pehchaan Kaun', dahi: 'Dimaag Ka Dahi' };
-const LOGO = '<span class="logo"><span class="lockbox"><svg class="lockmark" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>Lock It · Admin</span>';
+const LOGO = '<span class="row" style="justify-content:flex-start"><img class="logo-img" src="/logo.png" alt="Lock It" width="470" height="200"><span class="pill">Admin</span></span>';
 const fmt = n => Number(n).toLocaleString('en-IN');
 const when = t => new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const short = d => new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });

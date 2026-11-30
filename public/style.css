@@ -61,6 +61,9 @@ select { font: 700 15px Inter, sans-serif; background: rgba(255, 255, 255, .7); 
 .who { display: inline-flex; align-items: center; gap: 10px; padding: 0 16px 0 6px; min-height: 44px; border-radius: 99px; background: var(--surface); color: var(--ink); border: 1.5px solid var(--line2); font-size: 15px; font-weight: 600; }
 .av { width: 32px; height: 32px; border-radius: 50%; background: var(--map); display: grid; place-items: center; font-weight: 700; }
 
+.logo-img { display: block; height: clamp(54px, 3vw + 32px, 80px); width: auto; }
+.gate .logo-img { height: 80px; }
+
 /* home / name: the website */
 body.web #app { max-width: 1240px; gap: 0; padding-bottom: 0; }
 .hero { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: clamp(28px, 4vw, 56px); align-items: center; padding: clamp(28px, 5vw, 64px) 0 clamp(40px, 6vw, 80px); }

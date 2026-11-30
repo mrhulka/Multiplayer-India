@@ -4,6 +4,8 @@ import page from '../public/index.html';
 import css from '../public/style.css';
 import admin from '../public/admin.html';
 import og from '../public/og.png';
+import logo from '../public/logo.png';
+import icon from '../public/icon.png';
 import apk from '../public/lock-it-tv.apk';
 import india from '../public/india-states.json';
 const indiaJson = JSON.stringify(india);
@@ -63,6 +65,7 @@ export default {
     const { pathname } = new URL(req.url);
     if (pathname.startsWith('/photos/')) return servePhoto(req, env, ctx, pathname.slice(8));
     if (pathname.startsWith('/api/')) return env.HUB.get(env.HUB.idFromName('global-apac'), { locationHint: 'apac' }).fetch(req);
+    if (pathname === '/logo.png' || pathname === '/icon.png' || pathname === '/favicon.ico') return new Response(pathname === '/logo.png' ? logo : icon, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=3600' } });
     if (pathname === '/og.png') return new Response(og, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
     if (pathname === '/india-states.json') return new Response(indiaJson, { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=86400' } });
     // the Android TV app; /tv is short enough to type with a TV remote
