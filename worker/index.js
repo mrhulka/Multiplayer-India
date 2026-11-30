@@ -4,6 +4,7 @@ import page from '../public/index.html';
 import css from '../public/style.css';
 import admin from '../public/admin.html';
 import og from '../public/og.png';
+import apk from '../public/lock-it-tv.apk';
 import india from '../public/india-states.json';
 const indiaJson = JSON.stringify(india);
 // ponytail: the two static files are bundled into the Worker; switch to Workers static assets if public/ grows images
@@ -56,6 +57,8 @@ export default {
     if (pathname.startsWith('/api/')) return env.HUB.get(env.HUB.idFromName('global-apac'), { locationHint: 'apac' }).fetch(req);
     if (pathname === '/og.png') return new Response(og, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
     if (pathname === '/india-states.json') return new Response(indiaJson, { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=86400' } });
+    // the Android TV app; /tv is short enough to type with a TV remote
+    if (pathname === '/tv' || pathname === '/lock-it-tv.apk') return new Response(apk, { headers: { 'content-type': 'application/vnd.android.package-archive', 'content-disposition': 'attachment; filename="lock-it-tv.apk"', 'cache-control': 'no-cache' } });
     if (pathname === '/admin') return file(admin, 'text/html; charset=utf-8');
     return pathname === '/style.css' ? file(css, 'text/css; charset=utf-8') : file(page, 'text/html; charset=utf-8'); // every other path is the app
   },

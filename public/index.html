@@ -74,17 +74,21 @@ function nameScreen() {
 function home(msg = '') {
   document.body.className = 'web';
   const steps = [['map', 'Open it on a big screen', 'A laptop or TV in the room, or just send the link.'], ['num', 'Friends join on their phones', 'Scan the QR or open the link. Type a name and they’re in.'], ['dahi', 'Lock it in', '25 seconds a question. Answers and points show on every screen.']];
-  html(`<header class="site-head rise">${LOGO}<nav><a href="#games">Games</a><a href="#how">How it works</a><button class="who" id="rename"><span class="av">${esc(me.name[0].toUpperCase())}</span>${esc(me.name)}</button></nav></header>`
+  html(`<header class="site-head rise">${LOGO}<nav><a href="#games">Games</a><a href="#how">How it works</a>${TVAPP ? '' : '<a href="#tv">TV app</a>'}<button class="who" id="rename"><span class="av">${esc(me.name[0].toUpperCase())}</span>${esc(me.name)}</button></nav></header>`
     + heroCopy(`${msg ? `<p class="card">${esc(msg)}</p>` : ''}<div class="modes">
       <button class="mode" data-play="tv"><b>Same room ${ARROW}</b><small>This screen hosts, phones scan a QR</small></button>
       <button class="mode ghost" data-play="online"><b>Play online ${ARROW}</b><small>Share a link, friends join from anywhere</small></button></div>
       <form id="j" class="codebox"><label for="c">Got a room code?</label><input id="c" class="code" maxlength="4" autocomplete="off" placeholder="ABCD" required><button>Join</button><p id="err" class="accent" role="alert"></p></form>`)
     + `<section id="games" class="band"><div class="section"><div class="section-head"><h2>Pick your poison</h2><p>3 to 20 rounds a game. Questions don’t repeat for weeks.</p></div>
       <div class="showcase">${Object.entries(GAMES).map(([g, x]) => `<article class="show g-${g}"><div class="top">${GLYPH[g]}</div><div class="txt"><h3>${x.name}</h3><p>${x.blurb}</p></div></article>`).join('')}</div></div></section>
+    ${TVAPP ? '' : `<section id="tv" class="section pad tvapp"><div class="section-head"><h2>Play on your TV</h2><p>Get the Lock It app for any Android TV, Google TV or Fire TV. It opens straight into the game.</p></div>
+      <div class="tvgrid"><div class="card stack"><a class="btn" href="/tv" download>${ARROW} Download the TV app</a><p class="muted">Or on the TV itself, type <b style="color:var(--ink)">${esc(location.host)}/tv</b> into a downloader app.</p></div>
+      <ol class="steps">${[['map', 'Get “Downloader” on your TV', 'Free in the Google Play Store on your TV (on Fire TV, in the Amazon Appstore).'], ['num', 'Type the address', `Open Downloader, type ${esc(location.host)}/tv and press Go.`], ['dahi', 'Install and play', 'Allow the install when the TV asks (one-time setting), then open Lock It from your apps.']].map(([g, t, d], i) => `<li class="g-${g}"><span class="n">${i + 1}</span><div><b>${t}</b><span class="txt">${d}</span></div></li>`).join('')}</ol></div></section>`}
     <section id="how" class="section pad"><div class="section-head"><h2>Three steps, zero setup</h2></div>
       <ol class="steps">${steps.map(([g, t, d], i) => `<li class="g-${g}"><span class="n">${i + 1}</span><div><b>${t}</b><span class="txt">${d}</span></div></li>`).join('')}</ol></section>
     <footer class="site-foot"><span class="muted">Lock It · ${esc(location.host)}</span>${shareBar(location.origin, 'Game night with your friends, wherever they are. Play Lock It:')}</footer>`);
   $('#rename').onclick = nameScreen;
+  if (TVAPP) $('[data-play]').focus(); // the remote starts on "Same room"
   document.querySelectorAll('[data-play]').forEach(b => b.onclick = () => create(b.dataset.play));
   $('#j').onsubmit = e => { e.preventDefault(); join($('#c').value.trim().toUpperCase()); };
 }
@@ -116,6 +120,7 @@ async function endGame() {
 // a phone that slept or switched apps can hold a dead connection without noticing: reconnect when the heartbeat stops
 setInterval(() => { if (es && Date.now() - lastSeen > 25000) connect(); }, 5000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && es && Date.now() - lastSeen > 4000) connect(); });
+const TVAPP = /LockItTV/.test(navigator.userAgent); // inside the Android TV app: driven by the remote's arrow keys
 const coarse = () => matchMedia('(pointer: coarse)').matches; // touch screens: don't pop the keyboard up uninvited
 
 // ---------- game screens ----------
@@ -127,6 +132,7 @@ function render(s) {
   if (k !== key) { key = k; guess = null; clearInterval(tick); maps.forEach(m => m.remove()); maps = []; draw(s); }
   syncChips($('#pills'), s.players, s.phase === 'question');
   document.querySelectorAll('[data-game]').forEach(b => b.disabled = !s.players.length);
+  if (TVAPP && document.activeElement === document.body) $('[data-game]:not(:disabled), #lobby')?.focus(); // keep the remote's highlight on something useful
   const c = $('#count'); if (c) c.textContent = s.phase === 'question' ? `${s.players.filter(p => p.answered).length} / ${s.players.length}` : `${s.players.length} joined`;
 }
 // add/remove chips in place so only new ones animate

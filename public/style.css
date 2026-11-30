@@ -113,6 +113,11 @@ body.web #app { max-width: 1240px; gap: 0; padding-bottom: 0; }
 .site-foot { border-top: 1.5px solid var(--line); padding: 24px 0 32px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
 .gl-num { font: 800 1em var(--display); letter-spacing: -.04em; white-space: nowrap; }
 
+.tvgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 18px; align-items: start; }
+.tvgrid .steps { grid-template-columns: 1fr; }
+a.btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; padding: 0 24px; border-radius: 18px; background: var(--ink); color: var(--on-ink); font-weight: 700; font-size: 17px; text-decoration: none; transition: transform .2s var(--ease); }
+a.btn:hover { transform: translateY(-2px); }
+
 /* share + toast */
 .sharebar { display: flex; flex-wrap: wrap; gap: 8px; }
 .sh { display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; min-height: 44px; border-radius: 99px; font: 600 14px Inter, sans-serif; color: var(--ink); background: var(--surface); border: 1.5px solid var(--line2); text-decoration: none; box-shadow: none; }

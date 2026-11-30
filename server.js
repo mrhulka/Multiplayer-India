@@ -23,9 +23,9 @@ const server = http.createServer((req, res) => {
     return req.on('end', () => { try { json(200, game.call(u.pathname.slice(5), JSON.parse(body || '{}'))); } catch (e) { json(400, { error: String(e) }); } });
   }
   const pub = u.pathname.startsWith('/photos/') ? __dirname : path.join(__dirname, 'public');
-  const file = path.join(pub, ['/', '/play'].includes(u.pathname) ? 'index.html' : u.pathname === '/admin' ? 'admin.html' : path.normalize(u.pathname));
+  const file = path.join(pub, ['/', '/play'].includes(u.pathname) ? 'index.html' : u.pathname === '/admin' ? 'admin.html' : u.pathname === '/tv' ? 'lock-it-tv.apk' : path.normalize(u.pathname));
   if (!file.startsWith(pub)) return json(403, {});
-  fs.readFile(file, (e, d) => e ? json(404, {}) : (res.writeHead(200, { 'content-type': { html: 'text/html', css: 'text/css', json: 'application/json', jpg: 'image/jpeg', png: 'image/png' }[file.split('.').pop()] || 'text/plain' }), res.end(d)));
+  fs.readFile(file, (e, d) => e ? json(404, {}) : (res.writeHead(200, { 'content-type': { html: 'text/html', css: 'text/css', json: 'application/json', jpg: 'image/jpeg', png: 'image/png', apk: 'application/vnd.android.package-archive' }[file.split('.').pop()] || 'text/plain' }), res.end(d)));
 });
 setInterval(game.ping, 10000).unref();
 

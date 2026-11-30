@@ -37,3 +37,13 @@ npm run deploy
 ```
 
 State boundaries in `public/india-states.json` are simplified from [udit-001/india-maps-data](https://github.com/udit-001/india-maps-data). That repo publishes no license, so check before any commercial use.
+
+## Admin dashboard
+
+`/admin` shows visitors and games per day (India time), open rooms, the most played games and everyone who has played (one row per device, with the name they typed). It asks for the admin key, which is the Worker secret `ADMIN_KEY` (`npx wrangler secret put ADMIN_KEY` to change it). Locally: `ADMIN_KEY=anything npm start`, and the log goes to `usage.jsonl`.
+
+## Android TV app
+
+`tv-app/` is a tiny Android app (Android 5.0+, TV and phones) that opens the site full screen and works with a TV remote. The website serves it at `/tv`. To rebuild after a change, bump `VERSION` and keep using the same signing key, or TVs that already have the app won't accept the update:
+
+    ANDROID_SDK=/path/to/sdk KEYSTORE=lockit.jks KEYPASS=... VERSION=2 tv-app/build.sh && cp tv-app/lock-it-tv.apk public/
