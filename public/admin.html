@@ -39,19 +39,28 @@ const LOGO = '<span class="logo"><span class="lockbox"><svg class="lockmark" vie
 const fmt = n => Number(n).toLocaleString('en-IN');
 const when = t => new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const short = d => new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-let key = ''; try { key = localStorage.lockitAdmin || ''; } catch {}
+let token = ''; try { token = localStorage.lockitAdminToken || ''; } catch {} // a sign-in session, never the password
+const forget = () => { token = ''; try { delete localStorage.lockitAdminToken; } catch {} };
 
 function gate(msg = '') {
-  app.innerHTML = `<form id="f" class="card stack gate">${LOGO}<label for="k">Admin key</label><input id="k" type="password" autocomplete="current-password" required>
-    <button>Open dashboard</button>${msg ? `<p class="accent" role="alert">${esc(msg)}</p>` : ''}</form>`;
-  $('#k').focus();
-  $('#f').onsubmit = e => { e.preventDefault(); key = $('#k').value.trim(); load(); };
+  app.innerHTML = `<form id="f" class="card stack gate">${LOGO}<h1>Sign in</h1>
+    <label for="u">Username<input id="u" type="email" autocomplete="username" required></label>
+    <label for="p">Password<input id="p" type="password" autocomplete="current-password" required></label>
+    <button>Sign in</button><p class="accent" role="alert">${esc(msg)}</p></form>`;
+  $('#u').focus();
+  $('#f').onsubmit = async e => {
+    e.preventDefault(); $('#f button').disabled = true;
+    const r = await fetch('/api/admin/login', { method: 'POST', body: JSON.stringify({ user: $('#u').value, pass: $('#p').value }) }).catch(() => null);
+    if (!r) return gate('No connection. Try again.');
+    if (r.status === 429) return gate('Too many wrong tries. Wait 15 minutes and try again.');
+    if (!r.ok) return gate('Wrong username or password.');
+    token = (await r.json()).token; try { localStorage.lockitAdminToken = token; } catch {} load();
+  };
 }
 async function load() {
-  const r = await fetch('/api/admin', { headers: { 'x-admin-key': key } }).catch(() => null);
+  const r = await fetch('/api/admin', { headers: { 'x-admin-token': token } }).catch(() => null);
   if (!r) return gate('No connection. Try again.');
-  if (r.status === 401) { try { delete localStorage.lockitAdmin; } catch {} return gate(key ? 'That key didn’t work.' : ''); }
-  try { localStorage.lockitAdmin = key; } catch {}
+  if (r.status === 401) { forget(); return gate(''); }
   draw(await r.json());
 }
 // one 30-day column chart per measure; single series, so no legend: the title names it
@@ -81,12 +90,12 @@ function draw(s) {
     <section class="card stack"><h2>Who’s been playing</h2><p class="muted">One row per device, most recent first. Names are what people typed in.</p>
       <div class="scroll"><table><thead><tr><th>Name</th><th>First visit</th><th>Last seen</th><th class="n">Days active</th><th class="n">Games joined</th><th class="n">Rooms hosted</th></tr></thead>
       <tbody>${s.people.map(p => `<tr><td>${esc(p.name || '—')}</td><td>${when(p.first)}</td><td>${when(p.last)}</td><td class="n">${p.days}</td><td class="n">${p.joins}</td><td class="n">${p.hosted}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">No visits yet.</td></tr>'}</tbody></table></div></section>`;
-  $('#out').onclick = () => { try { delete localStorage.lockitAdmin; } catch {} key = ''; gate(); };
+  $('#out').onclick = () => { fetch('/api/admin/logout', { method: 'POST', headers: { 'x-admin-token': token } }).catch(() => {}); forget(); gate(); };
 }
 // hover / keyboard-focus tooltip for the bars
 const tip = Object.assign(document.createElement('div'), { className: 'tip', hidden: true }); document.body.append(tip);
 const show = e => { const b = e.target.closest('[data-tip]'); if (!b) return void (tip.hidden = true); const r = b.getBoundingClientRect(); tip.textContent = b.dataset.tip; tip.style.left = r.left + r.width / 2 + 'px'; tip.style.top = r.top + 'px'; tip.hidden = false; };
 document.addEventListener('mouseover', show); document.addEventListener('focusin', show); document.addEventListener('mouseout', () => tip.hidden = true);
-setInterval(() => { if (key && !document.hidden && !$('#k')) load(); }, 30000);
-key ? load() : gate();
+setInterval(() => { if (token && !document.hidden && !$('#p')) load(); }, 30000);
+token ? load() : gate();
 </script></body></html>

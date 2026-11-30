@@ -166,7 +166,20 @@ function stats(events, now = Date.now()) {
     totals: { visitors: Object.keys(people).length, players: Object.values(people).filter(p => p.joins).length, rooms: events.filter(e => e.kind === 'room').length, games: events.filter(e => e.kind === 'game').length },
     people: Object.values(people).sort((a, b) => b.last - a.last).slice(0, 300).map(p => ({ ...p, days: p.days.size })), live };
 }
+// admin sign-in: username + password checked against the host's settings (only a SHA-256 hash of the password is stored)
+// ponytail: sessions live in memory, so a server restart signs the admin out; store them if that gets annoying
+const sessions = new Map(), fails = [];
+const sha256 = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map(x => x.toString(16).padStart(2, '0')).join('');
+async function adminLogin(b, cfg) {
+  const now = Date.now(); while (fails.length && fails[0] < now - 15 * 60e3) fails.shift();
+  if (fails.length >= 5) throw 'too many tries'; // 5 wrong passwords: locked for 15 minutes
+  const ok = cfg.user && cfg.hash && String(b.user || '').trim().toLowerCase() === cfg.user.toLowerCase() && await sha256(String(b.pass || '')) === cfg.hash;
+  if (!ok) { fails.push(now); throw 'wrong login'; }
+  const token = crypto.randomUUID(); sessions.set(token, now + 30 * 864e5); return { token };
+}
+const adminOk = t => (sessions.get(t) || 0) > Date.now();
+const adminLogout = t => sessions.delete(t);
 // heartbeat: keeps idle streams open through proxies, and lets devices notice a dead stream and reconnect
 const ping = () => Object.values(rooms).forEach(r => r.clients.forEach(c => c.write(`event: ping\ndata: ${Date.now()}\n\n`)));
 
-module.exports = { stats, useLog, api, live, quizPoints, spellPoints, slug, call, getRoom, snapshot, ping, useSeen, km, rankPoints, circlePoints, deal, markSeen, ROUNDS };
+module.exports = { stats, useLog, adminLogin, adminOk, adminLogout, sha256, api, live, quizPoints, spellPoints, slug, call, getRoom, snapshot, ping, useSeen, km, rankPoints, circlePoints, deal, markSeen, ROUNDS };

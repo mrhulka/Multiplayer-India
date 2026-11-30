@@ -13,10 +13,17 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform', 'x-accel-buffering': 'no' });
     res.pid = u.searchParams.get('id'); r.clients.add(res); req.on('close', () => r.clients.delete(res)); res.write(game.snapshot(r)); return;
   }
-  if (u.pathname === '/api/admin') {
-    if (!process.env.ADMIN_KEY || req.headers['x-admin-key'] !== process.env.ADMIN_KEY) return json(401, { error: 'wrong key' });
-    let ev = []; try { ev = fs.readFileSync(USAGE, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)); } catch {}
-    return json(200, game.stats(ev));
+  if (u.pathname.startsWith('/api/admin')) { // ADMIN_USER + ADMIN_PASS_HASH (sha256 hex of the password) in the environment
+    let body = ''; req.on('data', d => body += d);
+    return req.on('end', async () => {
+      const b = (() => { try { return JSON.parse(body || '{}'); } catch { return {}; } })(), token = req.headers['x-admin-token'];
+      if (u.pathname === '/api/admin/login') return game.adminLogin(b, { user: process.env.ADMIN_USER, hash: process.env.ADMIN_PASS_HASH }).then(r => json(200, r), e => json(e === 'too many tries' ? 429 : 401, { error: String(e) }));
+      if (!game.adminOk(token)) return json(401, { error: 'sign in' });
+      if (u.pathname === '/api/admin/logout') { game.adminLogout(token); return json(200, {}); }
+      let ev = []; try { ev = fs.readFileSync(USAGE, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)); } catch {}
+      if (u.pathname === '/api/admin/clear') { fs.writeFileSync(USAGE, ev.filter(e => e.t > (+b.before || 0)).map(e => JSON.stringify(e) + '\n').join('')); return json(200, {}); }
+      json(200, game.stats(ev));
+    });
   }
   if (u.pathname.startsWith('/api/') && req.method === 'POST') {
     let body = ''; req.on('data', d => { body += d; if (body.length > 4096) req.destroy(); });

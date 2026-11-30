@@ -40,7 +40,7 @@ State boundaries in `public/india-states.json` are simplified from [udit-001/ind
 
 ## Admin dashboard
 
-`/admin` shows visitors and games per day (India time), open rooms, the most played games and everyone who has played (one row per device, with the name they typed). It asks for the admin key, which is the Worker secret `ADMIN_KEY` (`npx wrangler secret put ADMIN_KEY` to change it). Locally: `ADMIN_KEY=anything npm start`, and the log goes to `usage.jsonl`.
+`/admin` shows visitors and games per day (India time), open rooms, the most played games and everyone who has played (one row per device, with the name they typed). Sign in with the Worker secrets `ADMIN_USER` and `ADMIN_PASS_HASH` (the SHA-256 hex of the password); 5 wrong tries lock sign-in for 15 minutes. Locally: `ADMIN_USER=you@x ADMIN_PASS_HASH=$(printf pass | sha256sum | cut -c1-64) npm start`, and the log goes to `usage.jsonl`. `POST /api/admin/clear {"before": <ms>}` deletes log entries up to that time.
 
 ## Android TV app
 

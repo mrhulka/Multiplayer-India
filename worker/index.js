@@ -28,9 +28,17 @@ export class Hub {
       r.clients.add(c); w.closed.catch(() => r.clients.delete(c)); c.write(game.snapshot(r)); // stream closed by the device -> offline right away
       return new Response(readable, { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform', 'x-accel-buffering': 'no' } });
     }
-    if (u.pathname === '/api/admin') { // ponytail: reads the whole log each time; fine for thousands of events, add SQL aggregates if it grows to millions
-      const key = this.env.ADMIN_KEY;
-      if (!key || req.headers.get('x-admin-key') !== key) return json({ error: 'wrong key' }, 401);
+    if (u.pathname.startsWith('/api/admin')) {
+      if (u.pathname === '/api/admin/login') {
+        try { return json(await game.adminLogin(await req.json(), { user: this.env.ADMIN_USER, hash: this.env.ADMIN_PASS_HASH })); }
+        catch (e) { return json({ error: String(e) }, e === 'too many tries' ? 429 : 401); }
+      }
+      const token = req.headers.get('x-admin-token');
+      if (!game.adminOk(token)) return json({ error: 'sign in' }, 401);
+      if (u.pathname === '/api/admin/logout') { game.adminLogout(token); return json({}); }
+      // clear the usage log up to a moment (e.g. test data); no button for it on purpose
+      if (u.pathname === '/api/admin/clear' && req.method === 'POST') { const { before } = await req.json(); this.sql.exec('DELETE FROM ev WHERE t <= ?', +before || 0); return json({}); }
+      // ponytail: reads the whole log each time; fine for thousands of events, add SQL aggregates if it grows to millions
       return json(game.stats(this.sql.exec('SELECT * FROM ev ORDER BY t').toArray()));
     }
     if (req.method !== 'POST') return json({ error: 'not found' }, 404);
