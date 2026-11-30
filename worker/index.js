@@ -6,6 +6,11 @@ import admin from '../public/admin.html';
 import og from '../public/og.png';
 import logo from '../public/logo.png';
 import icon from '../public/icon.png';
+import map from '../public/games/map.webp';
+import num from '../public/games/num.webp';
+import face from '../public/games/face.webp';
+import dahi from '../public/games/dahi.webp';
+const ART = { map, num, face, dahi };
 import apk from '../public/lock-it-tv.apk';
 import india from '../public/india-states.json';
 const indiaJson = JSON.stringify(india);
@@ -66,6 +71,8 @@ export default {
     if (pathname.startsWith('/photos/')) return servePhoto(req, env, ctx, pathname.slice(8));
     if (pathname.startsWith('/api/')) return env.HUB.get(env.HUB.idFromName('global-apac'), { locationHint: 'apac' }).fetch(req);
     if (pathname === '/logo.png' || pathname === '/icon.png' || pathname === '/favicon.ico') return new Response(pathname === '/logo.png' ? logo : icon, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=3600' } });
+    const art = pathname.match(/^\/games\/(map|num|face|dahi)\.webp$/);
+    if (art) return new Response(ART[art[1]], { headers: { 'content-type': 'image/webp', 'cache-control': 'public, max-age=3600' } });
     if (pathname === '/og.png') return new Response(og, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
     if (pathname === '/india-states.json') return new Response(indiaJson, { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=86400' } });
     // the Android TV app; /tv is short enough to type with a TV remote
