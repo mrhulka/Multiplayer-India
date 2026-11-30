@@ -2,6 +2,7 @@
 import game from '../game.js';
 import page from '../public/index.html';
 import css from '../public/style.css';
+import admin from '../public/admin.html';
 import og from '../public/og.png';
 import india from '../public/india-states.json';
 const indiaJson = JSON.stringify(india);
@@ -9,8 +10,12 @@ const indiaJson = JSON.stringify(india);
 
 // ponytail: one Durable Object holds every room (same as the single Node process); shard by room code if it ever gets busy
 export class Hub {
-  constructor(ctx) {
+  constructor(ctx, env) {
+    this.env = env; const sql = this.sql = ctx.storage.sql;
     ctx.blockConcurrencyWhile(async () => game.useSeen(await ctx.storage.get('seen'), s => ctx.storage.put('seen', s)));
+    // usage log for the admin dashboard
+    sql.exec('CREATE TABLE IF NOT EXISTS ev (t INTEGER, kind TEXT, device TEXT, name TEXT, room TEXT, game TEXT, n INTEGER)');
+    game.useLog(e => sql.exec('INSERT INTO ev VALUES (?, ?, ?, ?, ?, ?, ?)', e.t, e.kind, e.device, e.name, e.room ?? null, e.game ?? null, e.n ?? null));
     setInterval(game.ping, 10000);
   }
   async fetch(req) {
@@ -21,6 +26,11 @@ export class Hub {
       const c = { pid: u.searchParams.get('id'), write: s => w.write(enc.encode(s)).catch(() => r.clients.delete(c)) };
       r.clients.add(c); w.closed.catch(() => r.clients.delete(c)); c.write(game.snapshot(r)); // stream closed by the device -> offline right away
       return new Response(readable, { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform', 'x-accel-buffering': 'no' } });
+    }
+    if (u.pathname === '/api/admin') { // ponytail: reads the whole log each time; fine for thousands of events, add SQL aggregates if it grows to millions
+      const key = this.env.ADMIN_KEY;
+      if (!key || req.headers.get('x-admin-key') !== key) return json({ error: 'wrong key' }, 401);
+      return json(game.stats(this.sql.exec('SELECT * FROM ev ORDER BY t').toArray()));
     }
     if (req.method !== 'POST') return json({ error: 'not found' }, 404);
     const body = await req.text(); if (body.length > 4096) return json({ error: 'too big' }, 413);
@@ -46,6 +56,7 @@ export default {
     if (pathname.startsWith('/api/')) return env.HUB.get(env.HUB.idFromName('global-apac'), { locationHint: 'apac' }).fetch(req);
     if (pathname === '/og.png') return new Response(og, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
     if (pathname === '/india-states.json') return new Response(indiaJson, { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=86400' } });
+    if (pathname === '/admin') return file(admin, 'text/html; charset=utf-8');
     return pathname === '/style.css' ? file(css, 'text/css; charset=utf-8') : file(page, 'text/html; charset=utf-8'); // every other path is the app
   },
 };

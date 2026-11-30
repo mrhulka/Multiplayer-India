@@ -1,0 +1,92 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Lock It · Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Inter:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="/style.css">
+<style>
+  #app { max-width: 1240px; }
+  .tiles4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 14px; }
+  .stat { display: flex; flex-direction: column; gap: 4px; }
+  .stat b { font: 800 clamp(34px, 3vw + 16px, 48px)/1 var(--display); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+  .stat small { color: var(--muted); font-size: 14px; }
+  .stat.live { background: var(--ink); color: var(--on-ink); border-color: var(--ink); } .stat.live .label, .stat.live small { color: #CFCAD8; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 18px; }
+  .chart { position: relative; display: grid; grid-template-columns: repeat(30, minmax(0, 1fr)); gap: 2px; align-items: end; height: 180px; border-bottom: 1.5px solid var(--line2); }
+  .chart button { all: unset; height: 100%; display: flex; align-items: flex-end; cursor: default; }
+  .chart i { display: block; width: 100%; min-height: 2px; background: var(--ink); border-radius: 4px 4px 0 0; transition: background .15s; }
+  .chart button:hover i, .chart button:focus-visible i { background: var(--map); }
+  .chart button:focus-visible { outline: 2px solid var(--num); }
+  .axis { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .tip { position: fixed; pointer-events: none; z-index: 10; background: var(--ink); color: var(--on-ink); font-size: 13px; padding: 8px 10px; border-radius: 10px; white-space: nowrap; transform: translate(-50%, -110%); }
+  .hbar { display: grid; grid-template-columns: 150px minmax(0, 1fr) 48px; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; }
+  .hbar span:nth-child(2) { height: 14px; background: var(--line); border-radius: 0 4px 4px 0; overflow: hidden; }
+  .hbar span:nth-child(2) i { display: block; height: 100%; background: var(--ink); border-radius: 0 4px 4px 0; }
+  .hbar span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { font-size: 12px; color: var(--muted); font-weight: 700; } td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  details summary { cursor: pointer; font-weight: 600; color: var(--muted); font-size: 14px; }
+  .room { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .room:last-child { border: 0; }
+  .gate { max-width: 420px; margin: 12vh auto 0; }
+</style></head>
+<body><main id="app"></main><script>
+const $ = q => document.querySelector(q), app = $('#app');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const NAMES = { map: 'AtaaPataa', num: 'Andaaza Apna Apna', face: 'Pehchaan Kaun', dahi: 'Dimaag Ka Dahi' };
+const LOGO = '<span class="logo"><span class="lockbox"><svg class="lockmark" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>Lock It · Admin</span>';
+const fmt = n => Number(n).toLocaleString('en-IN');
+const when = t => new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const short = d => new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+let key = ''; try { key = localStorage.lockitAdmin || ''; } catch {}
+
+function gate(msg = '') {
+  app.innerHTML = `<form id="f" class="card stack gate">${LOGO}<label for="k">Admin key</label><input id="k" type="password" autocomplete="current-password" required>
+    <button>Open dashboard</button>${msg ? `<p class="accent" role="alert">${esc(msg)}</p>` : ''}</form>`;
+  $('#k').focus();
+  $('#f').onsubmit = e => { e.preventDefault(); key = $('#k').value.trim(); load(); };
+}
+async function load() {
+  const r = await fetch('/api/admin', { headers: { 'x-admin-key': key } }).catch(() => null);
+  if (!r) return gate('No connection. Try again.');
+  if (r.status === 401) { try { delete localStorage.lockitAdmin; } catch {} return gate(key ? 'That key didn’t work.' : ''); }
+  try { localStorage.lockitAdmin = key; } catch {}
+  draw(await r.json());
+}
+// one 30-day column chart per measure; single series, so no legend: the title names it
+const chart = (days, k, title) => {
+  const max = Math.max(1, ...days.map(d => d[k]));
+  return `<section class="card stack"><h2>${title}</h2><div class="chart" role="img" aria-label="${title}, last 30 days">${days.map(d =>
+    `<button data-tip="${short(d.day)} · ${fmt(d[k])}" aria-label="${short(d.day)}: ${d[k]}"><i style="height:${d[k] / max * 100}%"></i></button>`).join('')}</div>
+    <div class="axis"><span>${short(days[0].day)}</span><span>max ${fmt(max)}</span><span>Today</span></div></section>`;
+};
+function draw(s) {
+  const t = s.today, online = s.live.reduce((n, r) => n + r.online, 0), gmax = Math.max(1, ...Object.values(s.games));
+  app.innerHTML = `<header class="site-head">${LOGO}<span class="row"><span class="muted">Updated ${when(s.now)} · refreshes every 30s</span><button class="small ghost" id="out">Sign out</button></span></header>
+    <div class="tiles4">
+      <div class="card stat live"><span class="label">Playing right now</span><b>${fmt(online)}</b><small>${s.live.length} open room${s.live.length === 1 ? '' : 's'}</small></div>
+      <div class="card stat"><span class="label">Visitors today</span><b>${fmt(t.visitors)}</b><small>${fmt(t.newVisitors)} new</small></div>
+      <div class="card stat"><span class="label">Games today</span><b>${fmt(t.games)}</b><small>${fmt(t.rooms)} rooms · ${fmt(t.players)} players joined</small></div>
+      <div class="card stat"><span class="label">All time</span><b>${fmt(s.totals.visitors)}</b><small>people · ${fmt(s.totals.games)} games · ${fmt(s.totals.rooms)} rooms</small></div>
+    </div>
+    <div class="grid2">${chart(s.days, 'visitors', 'Visitors per day')}${chart(s.days, 'games', 'Games started per day')}</div>
+    <details class="card"><summary>Last 30 days as a table</summary><div class="scroll"><table><thead><tr><th>Day</th><th class="n">Visitors</th><th class="n">New</th><th class="n">Players joined</th><th class="n">Rooms</th><th class="n">Games</th></tr></thead>
+      <tbody>${[...s.days].reverse().map(d => `<tr><td>${short(d.day)}</td><td class="n">${d.visitors}</td><td class="n">${d.newVisitors}</td><td class="n">${d.players}</td><td class="n">${d.rooms}</td><td class="n">${d.games}</td></tr>`).join('')}</tbody></table></div></details>
+    <div class="grid2">
+      <section class="card stack"><h2>Most played games</h2>${Object.keys(NAMES).map(g => `<div class="hbar"><span>${NAMES[g]}</span><span><i style="width:${(s.games[g] || 0) / gmax * 100}%"></i></span><span>${fmt(s.games[g] || 0)}</span></div>`).join('')}</section>
+      <section class="card stack"><h2>Open rooms</h2>${s.live.length ? s.live.map(r => `<div class="room"><b>${esc(r.code)}</b><span class="muted">${r.play === 'tv' ? 'Same room' : 'Online'} · host ${esc(r.host)}</span>
+        <span class="pill">${r.phase === 'lobby' ? 'In lobby' : esc(NAMES[r.game] || r.phase)}</span><span>${r.players.map(esc).join(', ') || '<span class="muted">nobody yet</span>'}</span></div>`).join('') : '<p class="muted">No rooms open right now.</p>'}</section>
+    </div>
+    <section class="card stack"><h2>Who’s been playing</h2><p class="muted">One row per device, most recent first. Names are what people typed in.</p>
+      <div class="scroll"><table><thead><tr><th>Name</th><th>First visit</th><th>Last seen</th><th class="n">Days active</th><th class="n">Games joined</th><th class="n">Rooms hosted</th></tr></thead>
+      <tbody>${s.people.map(p => `<tr><td>${esc(p.name || '—')}</td><td>${when(p.first)}</td><td>${when(p.last)}</td><td class="n">${p.days}</td><td class="n">${p.joins}</td><td class="n">${p.hosted}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">No visits yet.</td></tr>'}</tbody></table></div></section>`;
+  $('#out').onclick = () => { try { delete localStorage.lockitAdmin; } catch {} key = ''; gate(); };
+}
+// hover / keyboard-focus tooltip for the bars
+const tip = Object.assign(document.createElement('div'), { className: 'tip', hidden: true }); document.body.append(tip);
+const show = e => { const b = e.target.closest('[data-tip]'); if (!b) return void (tip.hidden = true); const r = b.getBoundingClientRect(); tip.textContent = b.dataset.tip; tip.style.left = r.left + r.width / 2 + 'px'; tip.style.top = r.top + 'px'; tip.hidden = false; };
+document.addEventListener('mouseover', show); document.addEventListener('focusin', show); document.addEventListener('mouseout', () => tip.hidden = true);
+setInterval(() => { if (key && !document.hidden && !$('#k')) load(); }, 30000);
+key ? load() : gate();
+</script></body></html>

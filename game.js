@@ -12,8 +12,11 @@ const rooms = {};
 // No-repeat: remember every question asked (across rooms and restarts) and only deal unseen ones until the bank runs out.
 // ponytail: one history per server, which suits a household; key it per room or group if many groups share a server
 let seen = {}, saveSeen = () => {};
-const useSeen = (s, save) => { seen = s || {}; saveSeen = save; }; // the host (Node file / Durable Object storage) plugs persistence in
-const keyOf = (game, q) => q.name ?? q[0];
+const useSeen = (s, save) => { seen = s || {}; saveSeen = save; };
+// usage log for the admin dashboard: the host (Node file / Durable Object SQL) plugs storage in
+let record = () => {}; const useLog = fn => record = fn;
+const log = (kind, b, extra) => record({ t: Date.now(), kind, device: String(b.device || '').slice(0, 64), name: String(b.name || '').trim().slice(0, 16), ...extra }); // the host (Node file / Durable Object storage) plugs persistence in
+const keyOf = (game, q) => q.name ?? (game === 'face' ? q[1] : q[0]); // Pehchaan Kaun: one star can have several clues, so the clue is the key
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = randInt(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 function deal(game, n = ROUNDS) {
   const used = new Set(seen[game] ||= []);
@@ -102,16 +105,20 @@ const api = {
   // play 'tv': this device is the big screen; 'online': no shared screen, the host plays from their own device too
   room(_, b) { let code; do code = Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[randInt(24)]).join(''); while (rooms[code]);
     const r = rooms[code] = { code, play: b.play === 'online' ? 'online' : 'tv', host: String(b.name || '').trim().slice(0, 16), token: crypto.randomUUID(), phase: 'lobby', players: {}, answers: {}, clients: new Set(), round: 0 };
+    log('room', b, { room: code, game: r.play }); r.hostDevice = b.device;
     return { code, token: r.token, play: r.play, ...(r.play === 'online' ? api.join(r, b) : {}) }; },
+  // someone opened the site (once per page load); no room needed
+  hit(_, b) { if (b.device) log('visit', b); return {}; },
   // joining again puts you back in your own seat: same device, or same name while that player is offline
   join(r, b) { const name = String(b.name || '').trim().slice(0, 16), device = String(b.device || '').slice(0, 64); if (!name) throw 'name required';
     const seat = Object.entries(r.players).find(([id, p]) => (device && p.device === device) || (norm(p.name) === norm(name) && !live(r, id)));
     if (seat) { const [id, p] = seat; p.name = name; p.device = device || p.device; send(r); return { id, secret: p.secret }; }
-    const id = crypto.randomUUID(), secret = crypto.randomUUID(); r.players[id] = { name, score: 0, secret, device }; send(r); return { id, secret }; },
+    const id = crypto.randomUUID(), secret = crypto.randomUUID(); r.players[id] = { name, score: 0, secret, device }; log('join', b, { room: r.code }); send(r); return { id, secret }; },
   start(r, b) { host(r, b); if (!Object.hasOwn(CFG, b.game)) throw 'bad game';
     r.rounds = Math.min(MAX_ROUNDS, Math.max(MIN_ROUNDS, Math.round(+b.rounds) || ROUNDS));
     r.game = b.game; r.round = 0; r.deck = deal(b.game, r.rounds);
-    for (const p of Object.values(r.players)) p.score = 0; ask(r); return {}; },
+    for (const p of Object.values(r.players)) p.score = 0; ask(r);
+    record({ t: Date.now(), kind: 'game', device: r.hostDevice || '', name: r.host, room: r.code, game: r.game, n: Object.keys(r.players).length }); return {}; },
   // host closes the room: every screen is told, then the room is gone (rejoining it finds nothing)
   end(r, b) { host(r, b); clearTimeout(r.timer); r.clients.forEach(c => c.write('event: end\ndata: {}\n\n')); delete rooms[r.code]; return {}; },
   lobby(r, b) { host(r, b); clearTimeout(r.timer); Object.assign(r, { phase: 'lobby', q: null, reveal: null, answers: {}, round: 0 }); send(r); return {}; },
@@ -135,10 +142,31 @@ const snapshot = r => preamble + `data: ${JSON.stringify(pub(r))}\n\n`;
 function call(name, b) {
   const fn = Object.hasOwn(api, name) && api[name], r = getRoom(b.room);
   if (!fn) throw 'unknown';
-  if (fn !== api.room && !r) throw 'no room';
+  if (fn !== api.room && fn !== api.hit && !r) throw 'no room';
   return fn(r, b);
+}
+// admin dashboard numbers from the usage log (days are India time)
+const IST = 5.5 * 3600e3, dayOf = t => new Date(t + IST).toISOString().slice(0, 10);
+function stats(events, now = Date.now()) {
+  const days = {}, people = {}, firstDay = {}, games = {};
+  for (const e of events) {
+    const d = dayOf(e.t), x = days[d] ||= { visitors: new Set(), fresh: new Set(), players: new Set(), rooms: 0, games: 0 };
+    if (e.device) { firstDay[e.device] ??= d; if (firstDay[e.device] === d) x.fresh.add(e.device); x.visitors.add(e.device); }
+    if (e.kind === 'join' && e.device) x.players.add(e.device);
+    if (e.kind === 'room') x.rooms++;
+    if (e.kind === 'game') { x.games++; games[e.game] = (games[e.game] || 0) + 1; }
+    if (e.device) { const p = people[e.device] ||= { name: e.name, first: e.t, last: e.t, days: new Set(), joins: 0, hosted: 0 };
+      if (e.name) p.name = e.name; p.last = Math.max(p.last, e.t); p.days.add(d); if (e.kind === 'join') p.joins++; if (e.kind === 'room') p.hosted++; }
+  }
+  const list = [];
+  for (let i = 29; i >= 0; i--) { const d = dayOf(now - i * 864e5), x = days[d];
+    list.push({ day: d, visitors: x?.visitors.size || 0, newVisitors: x?.fresh.size || 0, players: x?.players.size || 0, rooms: x?.rooms || 0, games: x?.games || 0 }); }
+  const live = Object.values(rooms).map(r => ({ code: r.code, play: r.play, host: r.host, phase: r.phase, game: r.game || null, players: Object.values(r.players).map(p => p.name), online: [...r.clients].length }));
+  return { now, today: list.at(-1), days: list, games,
+    totals: { visitors: Object.keys(people).length, players: Object.values(people).filter(p => p.joins).length, rooms: events.filter(e => e.kind === 'room').length, games: events.filter(e => e.kind === 'game').length },
+    people: Object.values(people).sort((a, b) => b.last - a.last).slice(0, 300).map(p => ({ ...p, days: p.days.size })), live };
 }
 // heartbeat: keeps idle streams open through proxies, and lets devices notice a dead stream and reconnect
 const ping = () => Object.values(rooms).forEach(r => r.clients.forEach(c => c.write(`event: ping\ndata: ${Date.now()}\n\n`)));
 
-module.exports = { api, live, quizPoints, spellPoints, slug, call, getRoom, snapshot, ping, useSeen, km, rankPoints, circlePoints, deal, markSeen, ROUNDS };
+module.exports = { stats, useLog, api, live, quizPoints, spellPoints, slug, call, getRoom, snapshot, ping, useSeen, km, rankPoints, circlePoints, deal, markSeen, ROUNDS };

@@ -1,3 +1,4 @@
 seen.json
 node_modules/
 .wrangler/
+usage.jsonl

@@ -41,6 +41,9 @@ const { api, getRoom } = require('./game');
 const dup = a => a.filter((x, i) => a.indexOf(x) !== i);
 assert.deepStrictEqual(dup(Q.map.map(p => p.name)), []);
 assert.deepStrictEqual(dup(Q.num.map(q => q[0])), []);
+assert.deepStrictEqual(dup(Q.face.map(q => q[1])), []);
+assert.deepStrictEqual(dup(Q.dahi.map(q => q[0])), []);
+for (const q of Q.dahi) assert(q[2].length === 3 && new Set([q[1], ...q[2]]).size === 4, 'bad options: ' + q[0]);
 for (const p of Q.map) assert(p.lat > 6 && p.lat < 37.5 && p.lng > 68 && p.lng < 97.5 && p.fact, 'bad place: ' + p.name);
 for (const q of Q.num) assert(Number.isFinite(q[1]) && typeof q[2] === 'string', 'bad question: ' + q[0]);
 
@@ -50,7 +53,7 @@ const missing = Q.map.filter(p => p.img && !fs.existsSync(`${__dirname}/photos/$
 assert.deepStrictEqual(missing, [], 'photos missing: ' + missing.join(', '));
 
 // no repeats until the whole bank has been dealt, then it cycles
-for (const [game, key] of [['map', q => q.name], ['num', q => q[0]], ['face', q => q[0]], ['dahi', q => q[0]]]) {
+for (const [game, key] of [['map', q => q.name], ['num', q => q[0]], ['face', q => q[1]], ['dahi', q => q[0]]]) {
   const asked = new Set(), games = Math.floor(Q[game].length / ROUNDS);
   for (let g = 0; g < games; g++) for (const q of deal(game)) { assert(!asked.has(key(q)), 'repeat: ' + key(q)); asked.add(key(q)); markSeen(game, q); }
   assert.strictEqual(deal(game).length, ROUNDS); // exhausted → fresh cycle

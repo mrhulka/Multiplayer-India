@@ -69,7 +69,7 @@ function nameScreen() {
   html(`<header class="site-head rise">${LOGO}</header>` + heroCopy(`<form id="f" class="stack namebox"><label for="n">First things first. What should we call you?</label>
     <div class="inline"><input id="n" maxlength="16" autocomplete="nickname" placeholder="Your name" value="${esc(me.name)}" required><button>Let’s go</button></div></form>`));
   if (!coarse()) $('#n').focus();
-  $('#f').onsubmit = e => { e.preventDefault(); me.name = $('#n').value.trim(); if (!me.name) return; save(); linkRoom ? join(linkRoom) : home(); };
+  $('#f').onsubmit = e => { e.preventDefault(); me.name = $('#n').value.trim(); if (!me.name) return; const first = !store.get().name; save(); if (first) hit(); linkRoom ? join(linkRoom) : home(); };
 }
 function home(msg = '') {
   document.body.className = 'web';
@@ -340,5 +340,7 @@ function confetti() {
 
 // ---------- start ----------
 save(); // keep the device id
+const hit = () => post('hit', { device: me.device, name: me.name }, 1); // counts a visit on the admin dashboard
+if (me.name) hit();
 if (!me.name) nameScreen(); else if (me.room) connect(true); else if (linkRoom) join(linkRoom); else home();
 </script></body></html>

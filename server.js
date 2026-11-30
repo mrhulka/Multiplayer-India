@@ -3,6 +3,8 @@ const game = require('./game');
 const SEEN = process.env.SEEN_FILE || path.join(__dirname, 'seen.json');
 let seen = {}; try { seen = JSON.parse(fs.readFileSync(SEEN)); } catch {}
 game.useSeen(seen, s => fs.writeFile(SEEN, JSON.stringify(s), () => {}));
+const USAGE = process.env.USAGE_FILE || path.join(__dirname, 'usage.jsonl'); // admin dashboard log, one event per line
+game.useLog(e => fs.appendFile(USAGE, JSON.stringify(e) + '\n', () => {}));
 
 const server = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x'), json = (c, o) => { res.writeHead(c, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
@@ -11,12 +13,17 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform', 'x-accel-buffering': 'no' });
     res.pid = u.searchParams.get('id'); r.clients.add(res); req.on('close', () => r.clients.delete(res)); res.write(game.snapshot(r)); return;
   }
+  if (u.pathname === '/api/admin') {
+    if (!process.env.ADMIN_KEY || req.headers['x-admin-key'] !== process.env.ADMIN_KEY) return json(401, { error: 'wrong key' });
+    let ev = []; try { ev = fs.readFileSync(USAGE, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)); } catch {}
+    return json(200, game.stats(ev));
+  }
   if (u.pathname.startsWith('/api/') && req.method === 'POST') {
     let body = ''; req.on('data', d => { body += d; if (body.length > 4096) req.destroy(); });
     return req.on('end', () => { try { json(200, game.call(u.pathname.slice(5), JSON.parse(body || '{}'))); } catch (e) { json(400, { error: String(e) }); } });
   }
   const pub = u.pathname.startsWith('/photos/') ? __dirname : path.join(__dirname, 'public');
-  const file = path.join(pub, ['/', '/play'].includes(u.pathname) ? 'index.html' : path.normalize(u.pathname));
+  const file = path.join(pub, ['/', '/play'].includes(u.pathname) ? 'index.html' : u.pathname === '/admin' ? 'admin.html' : path.normalize(u.pathname));
   if (!file.startsWith(pub)) return json(403, {});
   fs.readFile(file, (e, d) => e ? json(404, {}) : (res.writeHead(200, { 'content-type': { html: 'text/html', css: 'text/css', json: 'application/json', jpg: 'image/jpeg', png: 'image/png' }[file.split('.').pop()] || 'text/plain' }), res.end(d)));
 });

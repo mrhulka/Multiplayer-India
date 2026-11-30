@@ -960,3 +960,10 @@ exports.dahi = [
   ["If you rearrange the letters of 'NEW DOOR', you get one word. What is it?", "ONE WORD", ["WONDER", "WOODEN", "ROWED ON"], "N-E-W-D-O-O-R makes ONE WORD, literally."],
   ["A dad and his son are in an accident. The surgeon says, 'I can't operate, he's my son.' The surgeon isn't the father. Who is it?", "His mother", ["His step-father", "His uncle", "His grandfather"], "Surgeons can be women."],
 ];
+
+// India question bank: more Andaaza, Pehchaan Kaun and Dimaag Ka Dahi rounds (skips any already above)
+const more = require('./questions-bank2'), same = t => String(t).toLowerCase().replace(/[^a-z0-9]/g, '');
+for (const [k, at] of [['num', 0], ['face', 1], ['dahi', 0]]) {
+  const have = new Set(exports[k].map(q => same(q[at])));
+  exports[k].push(...more[k].filter(q => !have.has(same(q[at]))));
+}
