@@ -4,6 +4,7 @@ const Q = require('./questions');
 // photos are served by the game itself (photos/<slug>.jpg); questions.js keeps the Wikimedia source URL
 const slug = n => n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const photo = q => q?.img ? `/photos/${slug(q.name)}.jpg` : undefined;
+const BRIEF = 20000; // AtaaPataa: how-to-play screen before the first question (host can skip)
 const ROUNDS = 8, MIN_ROUNDS = 3, MAX_ROUNDS = 20, EXACT_BONUS = 200, MIN_R = 25, MAX_R = 1000;
 // per game: ms to answer, ms the results stay up before the next question
 const CFG = { map: { ask: 25000, reveal: 5000 }, num: { ask: 25000, reveal: 5000 }, face: { ask: 25000, reveal: 5000 }, dahi: { ask: 30000, reveal: 5000 } };
@@ -115,12 +116,15 @@ const api = {
     if (seat) { const [id, p] = seat; p.name = name; p.device = device || p.device; send(r); return { id, secret: p.secret }; }
     const id = crypto.randomUUID(), secret = crypto.randomUUID(); r.players[id] = { name, score: 0, secret, device }; log('join', b, { room: r.code }); send(r); return { id, secret }; },
   start(r, b) { host(r, b); if (!Object.hasOwn(CFG, b.game)) throw 'bad game';
+    if (Object.keys(r.players).length < 2) throw 'need 2 players';
     r.rounds = Math.min(MAX_ROUNDS, Math.max(MIN_ROUNDS, Math.round(+b.rounds) || ROUNDS));
     r.game = b.game; r.round = 0; r.deck = deal(b.game, r.rounds);
-    for (const p of Object.values(r.players)) p.score = 0; ask(r);
+    for (const p of Object.values(r.players)) p.score = 0;
+    if (r.game === 'map') { clearTimeout(r.timer); Object.assign(r, { phase: 'brief', q: null, reveal: null, endsAt: Date.now() + BRIEF }); send(r); r.timer = setTimeout(() => ask(r), BRIEF); } else ask(r);
     record({ t: Date.now(), kind: 'game', device: r.hostDevice || '', name: r.host, room: r.code, game: r.game, n: Object.keys(r.players).length }); return {}; },
   // host closes the room: every screen is told, then the room is gone (rejoining it finds nothing)
   end(r, b) { host(r, b); clearTimeout(r.timer); r.clients.forEach(c => c.write('event: end\ndata: {}\n\n')); delete rooms[r.code]; return {}; },
+  go(r, b) { host(r, b); if (r.phase === 'brief') { clearTimeout(r.timer); ask(r); } return {}; }, // skip the briefing
   lobby(r, b) { host(r, b); clearTimeout(r.timer); Object.assign(r, { phase: 'lobby', q: null, reveal: null, answers: {}, round: 0 }); send(r); return {}; },
   answer(r, b) { if (r.phase !== 'question' || r.players[b.id]?.secret !== b.secret) throw 'not now';
     let g;

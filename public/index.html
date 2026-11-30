@@ -74,8 +74,9 @@ function home(msg = '') {
   const steps = [['map', 'Open it on a big screen', 'A laptop or TV in the room, or just send the link.'], ['num', 'Friends join on their phones', 'Scan the QR or open the link. Type a name and they’re in.'], ['dahi', 'Lock it in', '25 seconds a question. Answers and points show on every screen.']];
   html(`<header class="site-head rise">${LOGO}<nav><a href="#games">Games</a><a href="#how">How it works</a>${TVAPP ? '' : '<a href="#tv">TV app</a>'}<button class="who" id="rename"><span class="av">${esc(me.name[0].toUpperCase())}</span>${esc(me.name)}</button></nav></header>`
     + heroCopy(`${msg ? `<p class="card">${esc(msg)}</p>` : ''}<div class="modes">
-      <button class="mode" data-play="tv"><b>Same room ${ARROW}</b><small>This screen hosts, phones scan a QR</small></button>
-      <button class="mode ghost" data-play="online"><b>Play online ${ARROW}</b><small>Share a link, friends join from anywhere</small></button></div>
+      <button class="mode" data-play="tv"><b>Same room ${ARROW}</b><small>This screen becomes the big game board (TV or laptop). Everyone, you too, plays on their phone.</small></button>
+      <button class="mode ghost" data-play="online"><b>Play online ${ARROW}</b><small>No shared screen. Everyone, you too, plays on their own device, from anywhere.</small></button></div>
+      <p class="muted modes-note">Hosting on a TV or laptop and want to play too? Pick Same room, then scan its QR code with your phone.</p>
       <form id="j" class="codebox"><label for="c">Got a room code?</label><input id="c" class="code" maxlength="4" autocomplete="off" placeholder="ABCD" required><button>Join</button><p id="err" class="accent" role="alert"></p></form>`)
     + `<section id="games" class="band"><div class="section"><div class="section-head"><h2>Pick your poison</h2><p>3 to 20 rounds a game. Questions don’t repeat for weeks.</p></div>
       <div class="showcase">${Object.entries(GAMES).map(([g, x]) => `<article class="show g-${g}"><div class="top">${GLYPH[g]}</div><div class="txt"><h3>${x.name}</h3><p>${x.blurb}</p></div></article>`).join('')}</div></div></section>
@@ -129,7 +130,8 @@ function render(s) {
   const k = [s.phase, s.round, s.game].join();
   if (k !== key) { key = k; guess = null; clearInterval(tick); maps.forEach(m => m.remove()); maps = []; draw(s); }
   syncChips($('#pills'), s.players, s.phase === 'question');
-  document.querySelectorAll('[data-game]').forEach(b => b.disabled = !s.players.length);
+  document.querySelectorAll('[data-game]').forEach(b => b.disabled = s.players.length < 2); // a game needs 2 players
+  const need = $('#need'); if (need) need.textContent = s.players.length < 2 ? `Waiting for ${2 - s.players.length} more player${s.players.length ? '' : 's'} to join` : 'Set the rounds, then hit Start';
   if (TVAPP && document.activeElement === document.body) $('[data-game]:not(:disabled), #lobby')?.focus(); // keep the remote's highlight on something useful
   const c = $('#count'); if (c) c.textContent = s.phase === 'question' ? `${s.players.filter(p => p.answered).length} / ${s.players.length}` : `${s.players.length} joined`;
 }
@@ -150,7 +152,7 @@ const endBtn = () => '<button class="small ghost" id="end">End game</button>';
 const lobbyInline = () => isHost() ? '<button class="small ghost" id="lobby">Back to lobby</button>' : '';
 const gname = s => `<span class="gname g-${s.game}"><span class="mini">${GLYPH[s.game]}</span>${GAMES[s.game].name}</span>`;
 const gameCards = () => `<div class="games">${Object.entries(GAMES).map(([g, x], i) => `<div class="game g-${g} rise" style="--d:${.1 + i * .06}s"><div class="game-head"><h2>${x.name}</h2><span class="glyph">${GLYPH[g]}</span></div><p class="blurb">${x.blurb}</p>
-  <div class="go-row"><button class="go" data-game="${g}" ${S.players.length ? '' : 'disabled'}>Start</button><label class="rounds"><select data-rounds="${g}" aria-label="Rounds for ${x.name}">${ROUND_OPTS.map(n => `<option value="${n}"${n === savedRounds(g) ? ' selected' : ''}>${n} rounds</option>`).join('')}</select></label></div></div>`).join('')}</div>`;
+  <div class="go-row"><button class="go" data-game="${g}" ${S.players.length > 1 ? '' : 'disabled'}>Start</button><label class="rounds"><select data-rounds="${g}" aria-label="Rounds for ${x.name}">${ROUND_OPTS.map(n => `<option value="${n}"${n === savedRounds(g) ? ' selected' : ''}>${n} rounds</option>`).join('')}</select></label></div></div>`).join('')}</div>`;
 const pills = (cls = '') => `<div class="chips ${cls}" id="pills"></div>`;
 // share to any platform: links for the big ones, the phone's own share sheet for everything else, and copy
 function shareBar(url, text) {
@@ -168,7 +170,7 @@ document.addEventListener('click', e => {
 
 function draw(s) {
   app.classList.toggle('fit', !isTv() && s.phase === 'question' && (s.game === 'map' || s.game === 'dahi')); // map / option rounds: exactly one screen
-  ({ lobby, question, reveal, final })[s.phase](s);
+  ({ lobby, brief, question, reveal, final })[s.phase](s);
   $('#lobby') && ($('#lobby').onclick = () => post('lobby', { room: me.room, token: me.token }));
   $('#end') && ($('#end').onclick = endGame);
   document.querySelectorAll('[data-game]').forEach(b => b.onclick = () => { const g = b.dataset.game, rounds = +$(`[data-rounds="${g}"]`).value;
@@ -178,17 +180,17 @@ function draw(s) {
 
 function lobby(s) {
   const players = `<aside class="card stack players rise" style="--d:.1s"><div class="row"><h2>Players</h2><span class="muted" id="count"></span></div>${pills('list')}<p class="muted">New players pop in here the moment they join.</p></aside>`;
-  const picker = `<div class="stack picker"><div class="row rise" style="--d:.05s"><h1 class="h-sec">Pick a game</h1><span class="muted">Set the rounds, then hit Start</span></div>${gameCards()}</div>`;
+  const picker = `<div class="stack picker"><div class="row rise" style="--d:.05s"><h1 class="h-sec">Pick a game</h1><span class="muted" id="need"></span></div>${gameCards()}</div>`;
   if (isTv()) {
     html(`<header class="site-head rise">${LOGO}<span class="row"><span class="muted">Hosted by ${esc(s.host || me.name)} · Same room</span>${endBtn()}</span></header>
-      <div class="lobby"><aside class="card stack join rise"><span class="label">Join on your phone</span><div class="qr" id="qr"></div>
+      <div class="lobby"><aside class="card stack join rise"><span class="label">This screen is the game board. Everyone plays on their phone, including you:</span><div class="qr" id="qr"></div>
         <p class="muted">or open <b style="color:var(--ink)">${esc(location.host)}</b> and type</p>
         <div class="tiles">${[...s.code].map((ch, i) => `<span class="pop" style="--d:${.1 + i * .08}s">${ch}</span>`).join('')}</div>
         <div class="far"><span class="label">Someone not in the room? Send the link</span>${shareBar(joinUrl(s.code), `Join my Lock It game! Room ${s.code}:`)}</div></aside>${picker}${players}</div>`);
     new QRCode($('#qr'), { text: joinUrl(s.code), width: 212, height: 212, colorDark: '#1C1A24', colorLight: '#FFFFFF' });
   } else if (isHost()) { // online host
     html(`<header class="site-head rise">${LOGO}<span class="row"><span class="pill">Room ${s.code}</span>${endBtn()}</span></header>
-      <div class="lobby"><aside class="card stack join invite rise"><h2>Invite your friends</h2><p class="muted">Send the link on any app. They can join from anywhere.</p>
+      <div class="lobby"><aside class="card stack join invite rise"><h2>Invite your friends</h2><p class="muted">You play from this device. Send the link on any app and friends join from anywhere.</p>
         <input id="link" readonly value="${esc(joinUrl(s.code))}" aria-label="Invite link" onfocus="this.select()">${shareBar(joinUrl(s.code), `${me.name} invited you to play Lock It! Room ${s.code}:`)}</aside>${picker}${players}</div>`);
   } else {
     html(`<div class="stack rise" style="margin-top:6vh;align-items:center;text-align:center"><div class="check">${CHECK}</div>
@@ -198,6 +200,19 @@ function lobby(s) {
   }
 }
 
+// AtaaPataa briefing: two looping animated demos, one per round type
+function brief(s) {
+  const pin = `<div class="card stack demo"><span class="label">Rounds 1, 3, 5…</span><h2>Pin round</h2>
+    <div class="board pin-demo" aria-hidden="true"><i class="spot"></i><i class="dpin p1"></i><i class="dpin p2"></i><b class="pts p1">+1000</b><b class="pts p2">+300</b></div>
+    <p>Tap the map where you think the place is. <b>Closest pin wins.</b> Everyone else scores less the further away they are.</p></div>`;
+  const circle = `<div class="card stack demo"><span class="label">Rounds 2, 4, 6…</span><h2>Circle round</h2>
+    <div class="board circle-demo" aria-hidden="true"><i class="spot"></i><i class="ring"></i><i class="dpin"></i><b class="pts c1">500 km · +500</b><b class="pts c2">150 km · +850</b><b class="pts c3">Missed · 0</b></div>
+    <p>Drop a pin, then <b>drag the slider to size your circle</b>. If the place is inside it you score; <b>smaller circle, more points</b>. Miss it and you get 0.</p></div>`;
+  html(`<div class="topbar g-map rise">${gname(s)}<span class="pill">How to play</span><span class="clock"><small>Starts in</small><b id="t"></b><small>sec</small></span>${isHost() ? '<button class="small" id="go">Start now</button>' : ''}${lobbyInline()}</div>
+    <div class="demos rise" style="--d:.1s">${pin}${circle}</div>`);
+  $('#go') && ($('#go').onclick = () => post('go', { room: me.room, token: me.token }));
+  timer(s);
+}
 const left = s => Math.max(0, (s.endsAt - (Date.now() + skew)) / 1000);
 function timer(s) {
   const t = () => { const l = Math.ceil(left(s)); $('#t') && ($('#t').textContent = l); document.querySelectorAll('.clock, .drain').forEach(e => e.classList.toggle('low', l <= 5)); };

@@ -119,6 +119,29 @@ body.web #app { max-width: 1240px; gap: 0; padding-bottom: 0; }
 a.btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; padding: 0 24px; border-radius: 18px; background: var(--ink); color: var(--on-ink); font-weight: 700; font-size: 17px; text-decoration: none; transition: transform .2s var(--ease); }
 a.btn:hover { transform: translateY(-2px); }
 
+.modes-note { font-size: 14px; max-width: 560px; }
+/* AtaaPataa briefing demos: CSS loops, no video file to load */
+.demos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: clamp(14px, 2vw, 24px); }
+.demo p { font-size: clamp(15px, .5vw + 13px, 20px); }
+.demo .board { position: relative; height: clamp(170px, 26vh, 280px); border-radius: 20px; background: #FFE58A; overflow: hidden;
+  background-image: linear-gradient(90deg, rgba(28, 26, 36, .06) 1px, transparent 1px), linear-gradient(rgba(28, 26, 36, .06) 1px, transparent 1px); background-size: 28px 28px; }
+.demo .spot { position: absolute; left: 50%; top: 52%; width: 18px; height: 18px; margin: -9px; border-radius: 50%; background: var(--dahi); border: 3px solid var(--ink); z-index: 2; }
+.demo .dpin { position: absolute; width: 26px; height: 34px; margin: -34px 0 0 -13px; background: var(--map); border: 3px solid var(--ink); border-radius: 50% 50% 50% 0; rotate: -45deg; z-index: 3; }
+.demo .pts { position: absolute; font: 800 clamp(16px, 1.2vw + 8px, 22px) var(--display); background: var(--ink); color: var(--on-ink); padding: 4px 10px; border-radius: 10px; opacity: 0; z-index: 4; }
+.pin-demo .dpin.p1 { left: 56%; top: 46%; animation: drop 5s infinite; }
+.pin-demo .dpin.p2 { left: 22%; top: 30%; background: var(--num); animation: drop 5s .5s infinite; }
+.pin-demo .pts.p1 { left: 60%; top: 58%; animation: show 5s 1.4s infinite; }
+.pin-demo .pts.p2 { left: 8%; top: 38%; animation: show 5s 1.6s infinite; }
+.circle-demo .dpin { left: 42%; top: 44%; animation: drop 9s infinite; }
+.circle-demo .ring { position: absolute; left: 42%; top: 44%; width: 10px; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; border: 3px solid var(--ink); background: rgba(255, 138, 61, .25); animation: size 9s infinite; }
+.circle-demo .pts { right: 10px; bottom: 10px; }
+.circle-demo .c1 { animation: show3 9s 0s infinite; } .circle-demo .c2 { animation: show3 9s 3s infinite; } .circle-demo .c3 { animation: show3 9s 6s infinite; background: var(--bad); }
+@keyframes drop { 0%, 8% { transform: translateY(-60px); opacity: 0; } 16%, 90% { transform: none; opacity: 1; } 100% { opacity: 0; } }
+@keyframes show { 0%, 10% { opacity: 0; transform: scale(.6); } 16%, 70% { opacity: 1; transform: none; } 80%, 100% { opacity: 0; } }
+@keyframes show3 { 0%, 8% { opacity: 0; } 12%, 30% { opacity: 1; } 33%, 100% { opacity: 0; } }
+/* circle: big (covers the place), small (still covers), tiny (misses) */
+@keyframes size { 0% { width: 10px; } 8%, 30% { width: 62%; } 38%, 63% { width: 30%; } 71%, 95% { width: 8%; } 100% { width: 10px; } }
+
 /* share + toast */
 .sharebar { display: flex; flex-wrap: wrap; gap: 8px; }
 .sh { display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; min-height: 44px; border-radius: 99px; font: 600 14px Inter, sans-serif; color: var(--ink); background: var(--surface); border: 1.5px solid var(--line2); text-decoration: none; box-shadow: none; }

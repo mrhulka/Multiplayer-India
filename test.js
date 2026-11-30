@@ -37,6 +37,15 @@ const { api, getRoom } = require('./game');
   assert.strictEqual(api.join(r, { name: 'PRIYA', device: 'dev-9' }).id, a.id, 'same name while offline takes the seat back');
   assert.strictEqual(Object.keys(r.players).length, 2); }
 
+// a game needs 2 players; AtaaPataa opens with the briefing, which the host can skip
+{ const { call } = require('./game');
+  const { code, token } = call('room', { play: 'tv', name: 'H' });
+  assert.throws(() => call('start', { room: code, token, game: 'num' }), /need 2 players/);
+  call('join', { room: code, name: 'A', device: 'a' }); call('join', { room: code, name: 'B', device: 'b' });
+  call('start', { room: code, token, game: 'map' }); const r = require('./game').getRoom(code);
+  assert.strictEqual(r.phase, 'brief'); call('go', { room: code, token }); assert.strictEqual(r.phase, 'question'); assert.strictEqual(r.mode, 'pin');
+  call('lobby', { room: code, token }); }
+
 // question bank sanity
 const dup = a => a.filter((x, i) => a.indexOf(x) !== i);
 assert.deepStrictEqual(dup(Q.map.map(p => p.name)), []);
