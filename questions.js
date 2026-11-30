@@ -963,10 +963,15 @@ exports.dahi = [
 
 // India question bank: more Andaaza, Pehchaan Kaun and Dimaag Ka Dahi rounds (skips any already above)
 const more = require('./questions-bank2'), same = t => String(t).toLowerCase().replace(/[^a-z0-9]/g, '');
-for (const [k, at] of [['num', 0], ['face', 1], ['dahi', 0]]) {
+for (const [k, at] of [['num', 0], ['face', 1]]) { // the bank's Dimaag Ka Dahi set was MBA-level maths: left out
   const have = new Set(exports[k].map(q => same(q[at])));
   exports[k].push(...more[k].filter(q => !have.has(same(q[at]))));
 }
 // Pehchaan Kaun: cinematographer / editor / screenplay / score credits were too obscure for a party game
 exports.face = exports.face.filter(q => !/cinematographer|edited|screenplay|shot much|score for/i.test(q[1]));
 exports.face.push(...require('./questions-face-new')); // new-age set, dealt at ~80% of each game
+
+// Dimaag Ka Dahi: party riddles, not exam maths. Drop the few heavy-maths originals and add the fun set.
+const heavy = /^(What is the angle between the hands|Pages of a book|A father is 30 years older|What comes next: 1, 11|What comes next: 2, 3, 5|Ram is 4 times|A cricketer's average|The average of 10 numbers|An auto charges)/;
+exports.dahi = exports.dahi.filter(q => !heavy.test(q[0]));
+exports.dahi.push(...require('./questions-dahi-fun'));
