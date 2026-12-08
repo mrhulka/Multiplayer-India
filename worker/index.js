@@ -3,6 +3,10 @@ import game from '../game.js';
 import page from '../public/index.html';
 import css from '../public/style.css';
 import admin from '../public/admin.html';
+import leafletJs from '../public/vendor/leaflet.js';
+import leafletCss from '../public/vendor/leaflet.css';
+import qrJs from '../public/vendor/qrcode.js';
+const VENDOR = { 'leaflet.js': [leafletJs, 'application/javascript'], 'leaflet.css': [leafletCss, 'text/css'], 'qrcode.js': [qrJs, 'application/javascript'] };
 import og from '../public/og.png';
 import logo from '../public/logo.png';
 import icon from '../public/icon.png';
@@ -103,6 +107,8 @@ export default {
     if (pathname === '/india-states.json') return new Response(indiaJson, { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=86400' } });
     // the Android TV app; /tv is short enough to type with a TV remote
     if (pathname === '/tv' || pathname === '/lock-it-tv.apk') return new Response(apk, { headers: { 'content-type': 'application/vnd.android.package-archive', 'content-disposition': 'attachment; filename="lock-it-tv.apk"', 'cache-control': 'no-cache' } });
+    const v = VENDOR[pathname.replace('/vendor/', '')]; // self-hosted map + QR libraries, cached for a year
+    if (pathname.startsWith('/vendor/') && v) return new Response(v[0], { headers: { 'content-type': v[1] + '; charset=utf-8', 'cache-control': 'public, max-age=31536000, immutable' } });
     if (pathname === '/admin') return file(admin, 'text/html; charset=utf-8');
     return pathname === '/style.css' ? file(css, 'text/css; charset=utf-8') : file(invitePage(new URL(req.url)), 'text/html; charset=utf-8'); // every other path is the app
   },

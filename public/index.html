@@ -4,12 +4,12 @@
 <meta property="og:title" content="Lock It · game night with your friends, wherever they are"><meta property="og:description" content="Five desi party games: AtaaPataa, Andaaza Apna Apna, Pehchaan Kaun, Dimaag Ka Dahi and Kaun Banega QuizPati. Play on your phones, no app needed.">
 <meta property="og:image" content="https://inmyopinion.in/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@500;600;700&display=swap" media="print" onload="this.media='all'"><!-- fonts load in the background: the page never waits for Google -->
+<link rel="stylesheet" href="/vendor/leaflet.css">
 <link rel="icon" type="image/png" href="/icon.png"><link rel="apple-touch-icon" href="/icon.png">
 <link rel="stylesheet" href="/style.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="/vendor/leaflet.js"></script>
+<script src="/vendor/qrcode.js"></script><!-- map + QR libraries served from this site: no outside CDN to block or stall the page -->
 </head><body class="phone"><main id="app"></main><script>
 const $ = q => document.querySelector(q), app = $('#app');
 const html = h => { app.innerHTML = h; scrollTo(0, 0); };
