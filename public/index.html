@@ -1,10 +1,10 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#FBF8F3">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#ECE5D8">
 <title>Lock It · game night with your friends, wherever they are</title>
 <meta name="description" content="Multiplayer game night with your friends, wherever they are. Same room or different cities, everyone plays on their phone. No app needed.">
 <meta property="og:title" content="Lock It · game night with your friends, wherever they are"><meta property="og:description" content="AtaaPataa, Andaaza Apna Apna, Pehchaan Kaun and Dimaag Ka Dahi. Open on a laptop or TV, play on your phones. No app needed.">
 <meta property="og:image" content="https://inmyopinion.in/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Inter:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="icon" type="image/png" href="/icon.png"><link rel="apple-touch-icon" href="/icon.png">
 <link rel="stylesheet" href="/style.css">
@@ -62,9 +62,15 @@ const INDIA = [[6.5, 68.1], [35.6, 97.4]];
 const joinUrl = code => `${location.origin}/?room=${code}`;
 
 // ---------- entry: name first, then create or join ----------
-const STICKERS = `<div class="stickers" aria-hidden="true">${['map', 'num', 'face', 'dahi'].map(g => `<div class="stk g-${g}">${GLYPH[g]}</div>`).join('')}<span class="tag t1">${CHECK}Locked in!</span><span class="tag t2">+1000</span></div>`;
-const heroCopy = inner => `<section class="hero"><div class="stack hero-copy rise"><span class="eyebrow">5 games · no app · just phones</span>
-  <h1 class="display-xl">Phones out.<br>Game on.</h1><p class="lede">Game night with your friends, wherever they are. Everyone answers on their phone. Fastest and closest wins.</p>${inner}</div>${STICKERS}</section>`;
+const DOODLES = `<i class="confetti-dots"></i>
+  <span class="doodle d1"><svg viewBox="0 0 64 64"><path d="M32 6v16M32 42v16M6 32h16M42 32h16M14 14l10 10M40 40l10 10M50 14 40 24M24 40 14 50"/></svg></span>
+  <span class="doodle d2"><svg viewBox="0 0 90 40"><path d="M4 30c10-22 18-22 22 0s14 22 22 0 16-22 22 0 12 10 16 0"/></svg></span>
+  <span class="doodle d3"><svg viewBox="0 0 40 40"><path d="M20 3l5 11 12 2-9 8 2 12-10-6-10 6 2-12-9-8 12-2z"/></svg></span>
+  <span class="doodle d4"><svg viewBox="0 0 46 46"><path d="M10 34c-4-14 6-28 20-24s14 22 2 24-12-12-2-12"/></svg></span>`;
+const STICKERS = `<div class="stickers" aria-hidden="true">${DOODLES}${['map', 'num', 'face', 'dahi'].map(g => `<div class="stk g-${g}">${GLYPH[g]}</div>`).join('')}<span class="tag t1">${CHECK}Locked in!</span><span class="tag t2">+1000</span></div>`;
+const heroCopy = (inner, who) => `<section class="hero"><div class="stack hero-copy rise">${who ? `<span class="greet">Hi, ${esc(who)}</span>
+  <h1 class="display-xl">Ready for<br>game night?</h1>` : `<span class="eyebrow">5 games · no app · just phones</span>
+  <h1 class="display-xl">Phones out.<br>Game on.</h1>`}<p class="lede">Game night with your friends, wherever they are. Everyone answers on their phone. Fastest and closest wins.</p>${inner}</div>${STICKERS}</section>`;
 function nameScreen() {
   document.body.className = 'web';
   // a unique username is required before joining or hosting; the PIN lets the same person sign in on another device
@@ -88,12 +94,12 @@ function home(msg = '') {
   if (TVAPP) return splash(() => create('tv'));
   document.body.className = 'web';
   const steps = [['map', 'Open it on a big screen', 'A laptop or TV in the room, or just send the link.'], ['num', 'Friends join on their phones', 'Scan the QR or open the link. Type a name and they’re in.'], ['dahi', 'Lock it in', '25 seconds a question. Answers and points show on every screen.']];
-  html(`<header class="site-head rise">${LOGO}<nav><a href="#games">Games</a><a href="#how">How it works</a>${TVAPP ? '' : '<a href="#tv">TV app</a>'}<button class="who" id="rename" title="Switch user"><span class="av">${esc(me.name[0].toUpperCase())}</span>${esc(me.name)}</button></nav></header>`
+  html(`<header class="site-head rise">${LOGO}<nav><a href="#games">Games</a><a href="#how">How it works</a>${TVAPP ? '' : '<a href="#tv">TV app</a>'}<span class="wins" id="wins" title="Games won" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v4a5 5 0 0 1-10 0z" fill="#F0B43C" stroke="#121212" stroke-width="1.6"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 13v4M8 20h8" fill="none" stroke="#121212" stroke-width="1.6" stroke-linecap="round"/></svg><span></span></span><button class="who" id="rename" title="Switch user"><span class="av">${esc(me.name[0].toUpperCase())}</span>${esc(me.name)}</button></nav></header>`
     + heroCopy(`${msg ? `<p class="card">${esc(msg)}</p>` : ''}<div class="mystats" id="mine" aria-live="polite"></div><div class="modes">
       <button class="mode" data-play="tv"><b>Same room ${ARROW}</b><small>This screen becomes the big game board (TV or laptop). Everyone, you too, plays on their phone.</small></button>
       <button class="mode ghost" data-play="online"><b>Play online ${ARROW}</b><small>No shared screen. Everyone, you too, plays on their own device, from anywhere.</small></button></div>
       <p class="muted modes-note">Hosting on a TV or laptop and want to play too? Pick Same room, then scan its QR code with your phone.</p>
-      <form id="j" class="codebox"><label for="c">Got a room code?</label><input id="c" class="code" maxlength="4" autocomplete="off" placeholder="ABCD" required><button>Join</button><p id="err" class="accent" role="alert"></p></form>`)
+      <form id="j" class="codebox"><label for="c">Got a room code?</label><input id="c" class="code" maxlength="4" autocomplete="off" placeholder="ABCD" required><button>Join</button><p id="err" class="accent" role="alert"></p></form>`, me.user)
     + `<section id="games" class="band"><div class="section"><div class="section-head"><h2>Pick your poison</h2><p>3 to 20 rounds a game. Questions don’t repeat for weeks.</p></div>
       <div class="showcase">${Object.entries(GAMES).map(([g, x]) => `<article class="show g-${g}"><div class="top">${GLYPH[g]}</div><div class="txt"><h3>${x.name}</h3><p>${x.blurb}</p></div></article>`).join('')}</div></div></section>
     ${TVAPP ? '' : `<section id="tv" class="section pad tvapp"><div class="section-head"><h2>Play on your TV</h2><p>Get the Lock It app for any Android TV, Google TV or Fire TV. It opens straight into the game.</p></div>
@@ -103,8 +109,9 @@ function home(msg = '') {
       <ol class="steps">${steps.map(([g, t, d], i) => `<li class="g-${g}"><span class="n">${i + 1}</span><div><b>${t}</b><span class="txt">${d}</span></div></li>`).join('')}</ol></section>
     <footer class="site-foot"><span class="muted">Lock It · ${esc(location.host)}</span>${shareBar(location.origin, 'Game night with your friends, wherever they are. Play Lock It:')}</footer>`);
   $('#rename').onclick = () => { me = { device: me.device }; save(); nameScreen(); }; // switch user
-  fetch(`/api/me?user=${encodeURIComponent(me.user)}&token=${encodeURIComponent(me.utoken)}`).then(r => r.json()).then(m => { const el = $('#mine'); if (el && m.played + m.rooms) el.innerHTML =
-    `<span class="label">Your Lock It</span><div><b>${fmt(m.played)}</b><small>games played</small></div><div><b>${fmt(m.won)}</b><small>games won</small></div><div><b>${fmt(m.rooms)}</b><small>rooms created</small></div>`; }).catch(() => {});
+  fetch(`/api/me?user=${encodeURIComponent(me.user)}&token=${encodeURIComponent(me.utoken)}`).then(r => r.json()).then(m => { const w = $('#wins'); if (w && m.played) { w.hidden = false; w.lastChild.textContent = fmt(m.won); }
+    const el = $('#mine'); if (el && m.played + m.rooms) el.innerHTML =
+    `<span class="label">Your record</span><div><b>${fmt(m.played)}</b><small>games played</small></div><div><b>${fmt(m.won)}</b><small>games won</small></div><div><b>${fmt(m.rooms)}</b><small>rooms created</small></div>`; }).catch(() => {});
   if (TVAPP) $('[data-play]').focus(); // the remote starts on "Same room"
   document.querySelectorAll('[data-play]').forEach(b => b.onclick = () => create(b.dataset.play));
   $('#j').onsubmit = e => { e.preventDefault(); join($('#c').value.trim().toUpperCase()); };
@@ -361,7 +368,9 @@ function scale(r) {
 
 function final(s) {
   const board = [...s.players].sort((a, b) => b.score - a.score), rank = board.findIndex(p => p.id === me.id) + 1;
-  const list = `<div class="board">${board.map((p, i) => `<div class="rise" style="--d:${.15 + i * .06}s"><span class="n">${i + 1}</span><span>${esc(p.name)}</span><span data-count="${p.score}">0</span></div>`).join('')}</div>`;
+  const CROWN = '<span class="crown"><svg viewBox="0 0 44 30" aria-hidden="true"><path d="M3 26 6 7l10 9 6-13 6 13 10-9 3 19z"/></svg></span>';
+  const pod = (p, i) => p ? `<div class="pod p${i + 1} g-${['face', 'num', 'map'][i]} pop" style="--d:${[.5, .3, .7][i]}s">${i ? '' : CROWN}<span class="ava">${esc(p.name[0].toUpperCase())}<i>${i + 1}</i></span><b>${esc(p.name)}</b><small>${fmt(p.score)} pts</small></div>` : '<div></div>';
+  const list = `<div class="podium">${pod(board[1], 1)}${pod(board[0], 0)}${pod(board[2], 2)}</div>` + (board.length > 3 ? `<div class="lb col">${board.slice(3).map((p, i) => `<span class="lbi rise" style="--d:${.8 + i * .05}s"><b>${i + 4}</b><span>${esc(p.name)}</span><em>${fmt(p.score)}</em></span>`).join('')}</div>` : '');
   const again = (isHost() ? `<p class="center muted">Play again?</p>${gameCards()}` : `<p class="center muted">Waiting for ${esc(s.host || 'the host')}…</p>`)
     + `<div class="card stack sharecard"><span class="label">Had fun? Share Lock It</span>${shareBar(location.origin, 'We just played Lock It. Think you can beat us? Play here:')}</div>`;
   if (isTv()) html(`${lobbyBtn()}<h1 class="big slam">${esc(board[0]?.name || 'Nobody')} wins!</h1>${list}${again}`);
