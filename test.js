@@ -57,6 +57,11 @@ const U = (n, device = n) => { T.set(n.toLowerCase(), { key: n.toLowerCase(), na
   assert.deepStrictEqual(g.myStats([...seen.filter(e => e.device === 'b'), { kind: 'room', device: 'b' }]), { played: 1, won: 0, rooms: 1 });
   g.useLog(() => {}); }
 
+// start-up: every kind of visitor reaches a screen (a stray // once commented out the signed-in branches)
+{ const start = fs.readFileSync(__dirname + '/public/index.html', 'utf8').split('// ---------- start ----------')[1].split('</script>')[0];
+  for (const branch of ['nameScreen()', 'connect(true)', 'join(linkRoom)', 'home()']) {
+    const line = start.split('\n').find(l => l.includes(branch)); assert(line && line.indexOf('//') === -1 || line.indexOf(branch) < line.indexOf('//'), 'start-up branch is commented out: ' + branch); } }
+
 // question bank sanity
 const dup = a => a.filter((x, i) => a.indexOf(x) !== i);
 assert.deepStrictEqual(dup(Q.map.map(p => p.name)), []);

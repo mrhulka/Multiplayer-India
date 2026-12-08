@@ -396,10 +396,12 @@ function confetti() {
 }
 
 // ---------- start ----------
+if (me.utoken && !me.name) me.name = me.user; // older saved data could miss the display name
 save(); // keep the device id
 const hit = () => post('hit', { device: me.device, name: me.name }, 1); // counts a visit on the admin dashboard
 if (me.name) hit();
 document.documentElement.classList.toggle('tvapp', TVAPP);
 if (TVAPP) { me.name ||= 'Lock It TV'; save(); me.room ? splash(() => connect(true)) : home(); } // the TV is always the host screen
-else if (!me.utoken) nameScreen(); // no username yet: that comes first else if (me.room) connect(true); else if (linkRoom) join(linkRoom); else home();
+else if (!me.utoken) nameScreen(); // no username yet: that comes first
+else if (me.room) connect(true); else if (linkRoom) join(linkRoom); else home();
 </script></body></html>
