@@ -150,7 +150,7 @@ module.exports = [
   ["What does 'www' stand for?", "World Wide Web", ["World Web Wide", "Wide World Web", "Web World Wide"], "Invented by Tim Berners-Lee."],
   ["Who is credited with inventing the World Wide Web?", "Tim Berners-Lee", ["Bill Gates", "Vint Cerf", "Steve Jobs"], "At CERN in 1989."],
   ["Which company created the Android operating system before Google bought it?", "Android Inc.", ["Nokia", "Samsung", "HTC"], "Google bought it in 2005."],
-  ["Which Indian-born executive became CEO of Microsoft in 2014?", "Satya Nadella", ["Sundar Pichai", "Shantanu Narayen", "Arvind Krishna"], "Pichai leads Google."],
+  ["Which Indian-born executive became CEO of Microsoft in 2014?", "Satya Nadella", ["Sundar Pichai", "Shantanu Narayen", "Arvind Krishna"], "He took over from Steve Ballmer. Pichai runs Google, Narayen Adobe, Krishna IBM."],
   ["Which Indian-born executive leads Google and Alphabet?", "Sundar Pichai", ["Satya Nadella", "Parag Agrawal", "Nikesh Arora"], "CEO since 2015 (Alphabet since 2019)."],
   ["What does 'GST' stand for in India?", "Goods and Services Tax", ["General Sales Tax", "Government Sales Tax", "Goods Supply Tax"], "Rolled out in July 2017."],
   ["Aadhaar numbers have how many digits?", "12", ["10", "16", "14"], "A unique 12-digit number."],

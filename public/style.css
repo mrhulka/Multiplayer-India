@@ -452,3 +452,41 @@ input { border-radius: 18px; background: var(--surface); border-color: var(--lin
 .wins[hidden] { display: none; }
 .pod .ava { margin-bottom: 12px; }
 .result-panel .pill { color: var(--ink); } .result-panel .pill.rank { color: var(--on-ink); }
+
+/* ===== Pass 2: trim the boxes ===== */
+/* facts are one line of text, not a card */
+.fact { background: none; padding: 0; border: 0; gap: 12px; color: var(--ink); }
+.fact .label { display: block; }
+/* the answer sits inside the result panel */
+.result-panel .ans { font-size: 15px; font-weight: 600; margin-top: 4px; }
+.result-panel .ans b { font: 400 22px var(--display); letter-spacing: .01em; }
+/* four options: as tall as their text, grouped in the middle of the screen */
+.opts.pick { grid-auto-rows: auto; align-content: center; }
+.opts.pick .opt { min-height: 58px; }
+/* your record: one slim strip */
+.mystats { grid-template-columns: auto repeat(3, minmax(0, 1fr)); align-items: center; padding: 12px 14px; border-radius: 22px; }
+.mystats .label { grid-column: auto; font-size: 12px; max-width: 60px; line-height: 1.2; }
+.mystats div { background: none; padding: 0; flex-direction: row; align-items: baseline; gap: 6px; }
+.mystats b { font-size: 28px; } .mystats small { font-size: 12px; line-height: 1.15; }
+/* the empty-players note only while nobody has joined */
+.chips:not(:empty) + .empty-note { display: none; }
+.players .empty-note { margin: 0; }
+.split { align-items: flex-start; }
+.split > .stage { gap: 18px; }
+.lobby .games { grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
+.lobby .game { min-height: 0; }
+.big { text-align: center; }
+body.tv .pod .ava { width: 110px; height: 110px; font-size: 48px; } body.tv .pod.p1 .ava { width: 140px; height: 140px; font-size: 62px; }
+body.tv .pod b { font-size: 22px; } body.tv .pod small { font-size: 16px; } body.tv .podium { max-width: 760px; }
+.ask { align-items: flex-start; }
+.lobby .games { grid-template-columns: repeat(auto-fit, minmax(min(100%, 196px), 1fr)); gap: 12px; }
+.lobby .game { padding: 16px; gap: 8px; }
+.lobby .game h2 { font-size: clamp(24px, .8vw + 16px, 30px); }
+.lobby .game .glyph { width: clamp(72px, 5vw, 96px); }
+.lobby .game .blurb { font-size: 13px; }
+.lobby > .join { max-width: 320px; } .lobby > .players { max-width: 260px; }
+.lobby .go-row { flex-wrap: nowrap; gap: 8px; }
+.lobby .game .go { min-height: 40px; padding: 0 16px; font-size: 15px; }
+.lobby .game select { height: 40px; padding: 0 8px; font-size: 13px; min-width: 0; }
+.players .chips:empty { display: none; }
+.lobby .games { flex-grow: 0; align-content: start; }
