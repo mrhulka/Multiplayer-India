@@ -1,7 +1,7 @@
 /* Lock It · Sticker Board: warm paper, black ink, one flat colour per game. */
 :root {
   --bg: #FBF8F3; --surface: #FFFFFF; --line: #EFEAE1; --line2: #E7E1D6; --ink: #1C1A24; --muted: #5A5566; --on-ink: #FBF8F3;
-  --map: #FF8A3D; --num: #4DA3FF; --face: #FF6FA8; --dahi: #B9E86A;
+  --map: #FF8A3D; --num: #4DA3FF; --face: #FF6FA8; --dahi: #B9E86A; --kbq: #A98BFF;
   --accent: #C2410C; --good: #2F7A12; --bad: #C2263B;
   --ease: cubic-bezier(.2, .8, .2, 1); --spring: cubic-bezier(.34, 1.5, .64, 1);
   --r: clamp(20px, 2vw, 28px); --pad: clamp(16px, 2vw, 26px);
@@ -28,7 +28,7 @@ body.phone #app { max-width: 560px; padding: max(16px, env(safe-area-inset-top))
 .stack { display: flex; flex-direction: column; gap: 14px; }
 .accent { color: var(--accent); }
 .h-sec { font-size: clamp(30px, 2vw + 14px, 44px); }
-.g-map { --g: var(--map); } .g-num { --g: var(--num); } .g-face { --g: var(--face); } .g-dahi { --g: var(--dahi); }
+.g-map { --g: var(--map); } .g-num { --g: var(--num); } .g-face { --g: var(--face); } .g-dahi { --g: var(--dahi); } .g-kbq { --g: var(--kbq); }
 
 button { touch-action: manipulation; font: 700 17px Inter, sans-serif; border: 0; border-radius: 16px; padding: 16px 24px; min-height: 52px; cursor: pointer; color: var(--on-ink); background: var(--ink);
   transition: transform .2s var(--ease), background .2s, box-shadow .2s; }
@@ -141,6 +141,11 @@ a.btn:hover { transform: translateY(-2px); }
 @keyframes show3 { 0%, 8% { opacity: 0; } 12%, 30% { opacity: 1; } 33%, 100% { opacity: 0; } }
 /* circle: big (covers the place), small (still covers), tiny (misses) */
 @keyframes size { 0% { width: 10px; } 8%, 30% { width: 62%; } 38%, 63% { width: 30%; } 71%, 95% { width: 8%; } 100% { width: 10px; } }
+
+/* TV app: logo splash; no share links on a TV */
+.splash { position: fixed; inset: 0; display: grid; place-items: center; background: var(--bg); }
+.splash img { width: min(56vw, 720px); height: auto; animation: pop .8s var(--spring) both; }
+.tvapp .far, .tvapp .sharecard { display: none !important; }
 
 /* share + toast */
 .sharebar { display: flex; flex-wrap: wrap; gap: 8px; }

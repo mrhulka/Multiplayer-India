@@ -55,7 +55,7 @@ assert.deepStrictEqual(dup(Q.map.map(p => p.name)), []);
 assert.deepStrictEqual(dup(Q.num.map(q => q[0])), []);
 assert.deepStrictEqual(dup(Q.face.map(q => q[1])), []);
 assert.deepStrictEqual(dup(Q.dahi.map(q => q[0])), []);
-for (const q of Q.dahi) assert(q[2].length === 3 && new Set([q[1], ...q[2]]).size === 4, 'bad options: ' + q[0]);
+for (const g of ['dahi', 'kbq']) { assert.deepStrictEqual(dup(Q[g].map(q => q[0])), []); for (const q of Q[g]) assert(q[3] && q[2].length === 3 && new Set([q[1], ...q[2]]).size === 4, 'bad options: ' + q[0]); }
 for (const p of Q.map) assert(p.lat > 6 && p.lat < 37.5 && p.lng > 68 && p.lng < 97.5 && p.fact, 'bad place: ' + p.name);
 for (const q of Q.num) assert(Number.isFinite(q[1]) && typeof q[2] === 'string', 'bad question: ' + q[0]);
 
@@ -65,9 +65,9 @@ const missing = Q.map.filter(p => p.img && !fs.existsSync(`${__dirname}/photos/$
 assert.deepStrictEqual(missing, [], 'photos missing: ' + missing.join(', '));
 
 // no repeats until the whole bank has been dealt, then it cycles
-for (const [game, key] of [['map', q => q.name], ['num', q => q[0]], ['face', q => q[1]], ['dahi', q => q[0]]]) {
+for (const [game, key] of [['map', q => q.name], ['num', q => q[0]], ['face', q => q[1]], ['dahi', q => q[0]], ['kbq', q => q[0]]]) {
   const asked = new Set(), games = game === 'face' ? Math.floor(Q.face.filter(q => q.recent).length / Math.round(ROUNDS * 0.8)) : Math.floor(Q[game].length / ROUNDS);
   for (let g = 0; g < games; g++) for (const q of deal(game)) { assert(!asked.has(key(q)), 'repeat: ' + key(q)); asked.add(key(q)); markSeen(game, q); }
   assert.strictEqual(deal(game).length, ROUNDS); // exhausted → fresh cycle
 }
-console.log(`ok · ${Q.map.length} places · ${Q.num.length} Andaaza · ${Q.face.length} celebrities · ${Q.dahi.length} puzzles (at 8 rounds: ${[Q.map, Q.num, Q.dahi].map(b => Math.floor(b.length / ROUNDS)).join(' / ')} / ${Math.floor(Q.face.filter(q => q.recent).length / Math.round(ROUNDS * 0.8))} games with no repeats; AtaaPataa / Andaaza / Dahi / Pehchaan Kaun)`);
+console.log(`ok · ${Q.map.length} places · ${Q.num.length} Andaaza · ${Q.face.length} celebrities · ${Q.dahi.length} puzzles · ${Q.kbq.length} quiz (at 8 rounds: ${[Q.map, Q.num, Q.dahi].map(b => Math.floor(b.length / ROUNDS)).join(' / ')} / ${Math.floor(Q.face.filter(q => q.recent).length / Math.round(ROUNDS * 0.8))} games with no repeats; AtaaPataa / Andaaza / Dahi / Pehchaan Kaun)`);

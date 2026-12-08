@@ -34,7 +34,7 @@
 <body><main id="app"></main><script>
 const $ = q => document.querySelector(q), app = $('#app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-const NAMES = { map: 'AtaaPataa', num: 'Andaaza Apna Apna', face: 'Pehchaan Kaun', dahi: 'Dimaag Ka Dahi' };
+const NAMES = { map: 'AtaaPataa', num: 'Andaaza Apna Apna', face: 'Pehchaan Kaun', dahi: 'Dimaag Ka Dahi', kbq: 'Kaun Banega QuizPati' };
 const LOGO = '<span class="row" style="justify-content:flex-start"><img class="logo-img" src="/logo.png" alt="Lock It" width="470" height="200"><span class="pill">Admin</span></span>';
 const fmt = n => Number(n).toLocaleString('en-IN');
 const when = t => new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });

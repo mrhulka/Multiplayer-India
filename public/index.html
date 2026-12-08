@@ -27,13 +27,15 @@ const ico = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const LOGO = '<img class="logo-img" src="/logo.png" alt="Lock It" width="470" height="200">';
 // one flat sticker per game
 // game banners (one illustrated tile per game)
-const GLYPH = Object.fromEntries(['map', 'num', 'face', 'dahi'].map(g => [g, `<img class="art" src="/games/${g}.webp" alt="" width="600" height="403" decoding="async">`]));
+const GLYPH = Object.fromEntries(['map', 'num', 'face', 'dahi', 'kbq'].map(g => [g, `<img class="art" src="/games/${g}.webp" alt="" width="600" height="403" decoding="async">`]));
 const ARROW = '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 const CHECK = ico('<path d="M5 12.5l4.5 4.5L19 7.5"/>');
 const GAMES = { map: { name: 'AtaaPataa', blurb: 'Drop a pin on the map of India. Closest pin wins, or gamble on a tight circle.' },
                 num: { name: 'Andaaza Apna Apna', blurb: 'Guess the number. Closest wins, bang on earns +200.' },
                 face: { name: 'Pehchaan Kaun', blurb: 'One little-known fact. Type the Bollywood star’s name. Perfect spelling scores most.' },
-                dahi: { name: 'Dimaag Ka Dahi', blurb: 'Riddles, trick questions and twisted rishte. Four options, all of them tempting.' } };
+                dahi: { name: 'Dimaag Ka Dahi', blurb: 'Riddles, trick questions and twisted rishte. Four options, all of them tempting.' },
+                kbq: { name: 'Kaun Banega QuizPati', blurb: 'A proper general-knowledge quiz. Four options, one right answer, and the fastest brain wins.' } };
+const mcq = g => g === 'dahi' || g === 'kbq'; // four-option rounds
 const LETTERS = 'ABCD';
 const ROUND_OPTS = [3, 5, 8, 10, 15, 20];
 const savedRounds = g => { try { return +localStorage['dpg-rounds-' + g] || 8; } catch { return 8; } };
@@ -69,7 +71,10 @@ function nameScreen() {
   if (!coarse()) $('#n').focus();
   $('#f').onsubmit = e => { e.preventDefault(); me.name = $('#n').value.trim(); if (!me.name) return; const first = !store.get().name; save(); if (first) hit(); linkRoom ? join(linkRoom) : home(); };
 }
+// TV app: no website pages. Logo splash, then straight into a same-room game (QR + players); a fresh room whenever one ends
+const splash = then => { html('<div class="splash"><img src="/logo.png" alt="Lock It" width="470" height="200"></div>'); setTimeout(then, 1600); };
 function home(msg = '') {
+  if (TVAPP) return splash(() => create('tv'));
   document.body.className = 'web';
   const steps = [['map', 'Open it on a big screen', 'A laptop or TV in the room, or just send the link.'], ['num', 'Friends join on their phones', 'Scan the QR or open the link. Type a name and they’re in.'], ['dahi', 'Lock it in', '25 seconds a question. Answers and points show on every screen.']];
   html(`<header class="site-head rise">${LOGO}<nav><a href="#games">Games</a><a href="#how">How it works</a>${TVAPP ? '' : '<a href="#tv">TV app</a>'}<button class="who" id="rename"><span class="av">${esc(me.name[0].toUpperCase())}</span>${esc(me.name)}</button></nav></header>`
@@ -169,7 +174,7 @@ document.addEventListener('click', e => {
 });
 
 function draw(s) {
-  app.classList.toggle('fit', !isTv() && s.phase === 'question' && (s.game === 'map' || s.game === 'dahi')); // map / option rounds: exactly one screen
+  app.classList.toggle('fit', !isTv() && s.phase === 'question' && (s.game === 'map' || mcq(s.game))); // map / option rounds: exactly one screen
   ({ lobby, brief, question, reveal, final })[s.phase](s);
   $('#lobby') && ($('#lobby').onclick = () => post('lobby', { room: me.room, token: me.token }));
   $('#end') && ($('#end').onclick = endGame);
@@ -220,10 +225,10 @@ function timer(s) {
 }
 const anim = s => `animation-duration:${s.secs}s;animation-delay:${-(s.secs - left(s))}s`;
 const dots = s => `<div class="dots" aria-label="Round ${s.round} of ${s.total}">${Array.from({ length: s.total }, (_, i) => `<i class="${i < s.round - 1 ? 'past' : i === s.round - 1 ? 'now' : ''}"></i>`).join('')}</div>`;
-const howTo = s => s.game === 'dahi' ? 'Pick one · faster right answers score more' : s.game === 'face' ? 'Type the name · exact spelling scores most' : s.game === 'num' ? 'Type your andaaza' : s.mode === 'circle' ? 'Circle round · smaller circle, more points' : 'Pin round · closest wins';
+const howTo = s => mcq(s.game) ? 'Pick one · faster right answers score more' : s.game === 'face' ? 'Type the name · exact spelling scores most' : s.game === 'num' ? 'Type your andaaza' : s.mode === 'circle' ? 'Circle round · smaller circle, more points' : 'Pin round · closest wins';
 const optTiles = s => `<div class="opts">${s.options.map((o, i) => `<div class="opt o${i}"><b>${LETTERS[i]}</b><span>${esc(o)}</span></div>`).join('')}</div>`;
 function promptBlock(s) {
-  if (s.game === 'dahi') return `<div class="card prompt clue panel g-dahi rise"><span class="label">Dimaag Ka Dahi</span><h2>${esc(s.prompt)}</h2></div>`;
+  if (mcq(s.game)) return `<div class="card prompt clue panel g-${s.game} rise"><span class="label">${GAMES[s.game].name}</span><h2>${esc(s.prompt)}</h2></div>`;
   if (s.game === 'face') return `<div class="card prompt clue panel g-face rise"><span class="label">Pehchaan kaun?</span><h2>${esc(s.prompt)}</h2></div>`;
   if (s.game === 'num') return `<div class="card prompt panel g-num rise"><span class="label">Type a number on your phone</span><h2>${esc(s.prompt)}${s.unit ? ` <span class="label">(${esc(s.unit)})</span>` : ''}</h2></div>`;
   const q = s.photoOnly ? 'Where is this?' : `Where is ${esc(s.prompt)}?`;
@@ -235,15 +240,15 @@ const photoFallback = s => { const im = $('.photo img'); if (im) im.onerror = ()
 function question(s) {
   if (isTv()) {
     html(`<div class="topbar g-${s.game} rise">${gname(s)}${dots(s)}<span class="pill">${howTo(s)}</span><span class="clock"><b id="t"></b><small>sec</small></span>${lobbyInline()}</div><div class="drain"><i style="${anim(s)}"></i></div>
-      <div class="ask">${s.game === 'dahi' ? `<div class="stack">${promptBlock(s)}${optTiles(s)}</div>` : promptBlock(s)}<aside class="card stack rise" style="--d:.1s"><div class="row"><h2>Locked in</h2><h2 id="count"></h2></div>${pills('list')}<p class="muted">The answer shows the moment everyone locks in.</p></aside></div>`);
+      <div class="ask">${mcq(s.game) ? `<div class="stack">${promptBlock(s)}${optTiles(s)}</div>` : promptBlock(s)}<aside class="card stack rise" style="--d:.1s"><div class="row"><h2>Locked in</h2><h2 id="count"></h2></div>${pills('list')}<p class="muted">The answer shows the moment everyone locks in.</p></aside></div>`);
     photoFallback(s); return timer(s);
   }
   if (mine()?.answered) return lockedView(); // already answered this round (refreshed / reconnected)
   // phone: online players also need the prompt, same-room players look at the host screen
-  const ask = online() ? promptBlock(s) : `<h1 class="rise" style="font-size:28px">${s.game === 'dahi' ? 'Read the puzzle on the host screen' : s.game === 'face' ? 'Pehchaan kaun? Read the clue on the host screen' : s.game === 'num' ? esc(s.prompt) : s.photoOnly ? 'Where’s the place on the host screen?' : `Where is ${esc(s.prompt)}?`}</h1>`;
-  const short = s.game === 'dahi' ? 'Dimaag Ka Dahi' : s.game === 'face' ? 'Pehchaan Kaun' : s.game === 'num' ? 'Andaaza' : s.mode === 'circle' ? 'Circle round' : 'Pin round';
+  const ask = online() ? promptBlock(s) : `<h1 class="rise" style="font-size:28px">${mcq(s.game) ? 'Read the question on the host screen' : s.game === 'face' ? 'Pehchaan kaun? Read the clue on the host screen' : s.game === 'num' ? esc(s.prompt) : s.photoOnly ? 'Where’s the place on the host screen?' : `Where is ${esc(s.prompt)}?`}</h1>`;
+  const short = mcq(s.game) ? GAMES[s.game].name : s.game === 'face' ? 'Pehchaan Kaun' : s.game === 'num' ? 'Andaaza' : s.mode === 'circle' ? 'Circle round' : 'Pin round';
   const top = `<div class="qbar"><span class="label">Round ${s.round}/${s.total} · ${short}</span><span style="display:flex;gap:8px;align-items:center;flex-shrink:0">${isHost() ? '<button class="small ghost" id="lobby">Lobby</button>' : ''}<b id="t" class="secs" aria-label="seconds left"></b></span></div><div class="drain"><i style="${anim(s)}"></i></div>${ask}`;
-  if (s.game === 'dahi') {
+  if (mcq(s.game)) {
     html(`${top}<div class="opts pick">${s.options.map((o, i) => `<button class="opt o${i}" data-pick="${i}"><b>${LETTERS[i]}</b><span>${esc(o)}</span></button>`).join('')}</div>`);
     document.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { guess = +b.dataset.pick; b.classList.add('chosen'); submit(); });
   } else if (s.game === 'face') {
@@ -293,12 +298,12 @@ function lockedView() {
 }
 
 function reveal(s) {
-  const r = s.reveal, map = s.game === 'map', face = s.game === 'face', dahi = s.game === 'dahi', you = r.results.find(x => x.id === me.id);
+  const r = s.reveal, map = s.game === 'map', face = s.game === 'face', dahi = mcq(s.game), you = r.results.find(x => x.id === me.id);
   // host screen keeps pace with the phones: everything is in place within about half a second
   const head = dahi ? `<div class="card prompt clue rise"><h2>${esc(s.prompt)}</h2></div>`
     : face ? `<p class="muted center rise">Pehchaan kaun?</p><h1 class="big slam">${esc(r.name)}</h1>`
     : map ? `<h1 class="big slam">${esc(r.name)}</h1>` : `<p class="muted center rise">${esc(s.prompt)}</p><div class="answer slam">${fmt(r.answer)}${r.unit ? `<small> ${esc(r.unit)}</small>` : ''}</div>`;
-  const fact = r.fact ? `<div class="card fact rise" style="--d:.2s">${r.img && !face ? `<img src="${esc(r.img)}" alt="" onerror="this.remove()">` : ''}<p><span class="label">${face ? 'The clue' : dahi ? 'Kyunki…' : 'Did you know?'}</span><br>${esc(r.fact)}</p></div>` : '';
+  const fact = r.fact ? `<div class="card fact rise" style="--d:.2s">${r.img && !face ? `<img src="${esc(r.img)}" alt="" onerror="this.remove()">` : ''}<p><span class="label">${face ? 'The clue' : s.game === 'dahi' ? 'Kyunki…' : 'Did you know?'}</span><br>${esc(r.fact)}</p></div>` : '';
   const detail = x => dahi ? (x.exact ? `right in ${(x.ms / 1000).toFixed(1)}s` : `picked “${x.guess}”`) : face ? (x.exact ? 'spelled perfectly' : `typed “${x.guess}”`) : map ? `${fmt(x.err)} km off${x.guess.radius ? ` · ${Math.round(x.guess.radius)} km circle` : ''}` : x.exact ? 'bang on! +200' : `off by ${fmt(x.err)}`;
   const cards = r.results.length ? `<div class="results">${r.results.map((x, i) => `<div class="res rise ${i === 0 && x.points ? 'best' : ''}" style="--d:${.25 + i * .05}s"><b>${esc(x.name)}</b><span class="pts" data-count="${x.points}" data-prefix="+">+0</span><small>${esc(detail(x))}</small></div>`).join('')}</div>` : '<p class="card center muted">Nobody answered!</p>';
   const board = dahi ? `<div class="opts">${r.options.map((o, i) => `<div class="opt o${i} ${i === r.right ? 'right' : 'wrong'} rise" style="--d:${.05 + i * .04}s"><b>${i === r.right ? '✓' : LETTERS[i]}</b><span>${esc(o)}<small>${esc(r.picks[i].join(', '))}</small></span></div>`).join('')}</div>` : '';
@@ -309,7 +314,7 @@ function reveal(s) {
     const p = you?.points ?? 0, tot = mine()?.score ?? 0;
     const rank = [...S.players].sort((a, b) => b.score - a.score).findIndex(x => x.id === me.id) + 1;
     html(`${lobbyBtn()}<div class="result-panel g-${s.game}">
-      <span class="label rise">${!you ? 'Too slow!' : dahi ? (you.exact ? 'Dimaag ka dahi nahi hua!' : `Dahi ho gaya! It was “${r.answer}”`) : face ? (you.exact ? 'Sahi jawab! Perfect spelling' : p ? `Close! It’s spelled ${r.name}` : `It was ${r.name}`) : you.exact ? 'Bang on!' : map && you.guess.radius ? (p ? 'Inside your circle!' : 'Missed your circle') : `${detail(you)}`}</span>
+      <span class="label rise">${!you ? 'Too slow!' : dahi ? (you.exact ? (s.game === 'kbq' ? 'Sahi jawab!' : 'Dimaag ka dahi nahi hua!') : `${s.game === 'kbq' ? 'Galat jawab!' : 'Dahi ho gaya!'} It was “${r.answer}”`) : face ? (you.exact ? 'Sahi jawab! Perfect spelling' : p ? `Close! It’s spelled ${r.name}` : `It was ${r.name}`) : you.exact ? 'Bang on!' : map && you.guess.radius ? (p ? 'Inside your circle!' : 'Missed your circle') : `${detail(you)}`}</span>
       <div class="points slam ${p ? '' : 'zero'}" style="--d:.15s" data-count="${p}" data-prefix="+">+0</div>
       <div class="row rise" style="--d:.35s;justify-content:center"><span class="pill">Total ${fmt(tot)}</span><span class="pill rank">#${rank} of ${S.players.length}</span></div></div>
       <div class="answer-chip rise" style="--d:.2s"><span class="label">The answer</span><b>${esc(map || face ? r.name : dahi ? r.answer : fmt(r.answer) + (r.unit ? ' ' + r.unit : ''))}</b></div>
@@ -337,7 +342,7 @@ function final(s) {
   const board = [...s.players].sort((a, b) => b.score - a.score), rank = board.findIndex(p => p.id === me.id) + 1;
   const list = `<div class="board">${board.map((p, i) => `<div class="rise" style="--d:${.15 + i * .06}s"><span class="n">${i + 1}</span><span>${esc(p.name)}</span><span data-count="${p.score}">0</span></div>`).join('')}</div>`;
   const again = (isHost() ? `<p class="center muted">Play again?</p>${gameCards()}` : `<p class="center muted">Waiting for ${esc(s.host || 'the host')}…</p>`)
-    + `<div class="card stack"><span class="label">Had fun? Share Lock It</span>${shareBar(location.origin, 'We just played Lock It. Think you can beat us? Play here:')}</div>`;
+    + `<div class="card stack sharecard"><span class="label">Had fun? Share Lock It</span>${shareBar(location.origin, 'We just played Lock It. Think you can beat us? Play here:')}</div>`;
   if (isTv()) html(`${lobbyBtn()}<h1 class="big slam">${esc(board[0]?.name || 'Nobody')} wins!</h1>${list}${again}`);
   else html(`${lobbyBtn()}<h1 class="big slam">${rank === 1 ? 'You win!' : '#' + rank}</h1><p class="center muted rise">${fmt(mine()?.score ?? 0)} points</p>${list}${again}`);
   if (isTv() || rank === 1) confetti();
@@ -361,5 +366,7 @@ function confetti() {
 save(); // keep the device id
 const hit = () => post('hit', { device: me.device, name: me.name }, 1); // counts a visit on the admin dashboard
 if (me.name) hit();
-if (!me.name) nameScreen(); else if (me.room) connect(true); else if (linkRoom) join(linkRoom); else home();
+document.documentElement.classList.toggle('tvapp', TVAPP);
+if (TVAPP) { me.name ||= 'Lock It TV'; save(); me.room ? splash(() => connect(true)) : home(); } // the TV is always the host screen
+else if (!me.name) nameScreen(); else if (me.room) connect(true); else if (linkRoom) join(linkRoom); else home();
 </script></body></html>

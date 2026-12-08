@@ -975,3 +975,13 @@ exports.face.push(...require('./questions-face-new')); // new-age set, dealt at 
 const heavy = /^(What is the angle between the hands|Pages of a book|A father is 30 years older|What comes next: 1, 11|What comes next: 2, 3, 5|Ram is 4 times|A cricketer's average|The average of 10 numbers|An auto charges)/;
 exports.dahi = exports.dahi.filter(q => !heavy.test(q[0]));
 exports.dahi.push(...require('./questions-dahi-fun'));
+
+// Kaun Banega QuizPati: general-knowledge quiz, four options
+exports.kbq = require('./questions-kbq');
+
+// daily additions: new questions every day, skipping anything already in a bank
+const daily = require('./questions-daily');
+for (const [k, key] of [['map', q => q.name], ['num', q => q[0]], ['face', q => q[1]], ['dahi', q => q[0]], ['kbq', q => q[0]]]) {
+  const have = new Set(exports[k].map(q => same(key(q))));
+  exports[k].push(...daily[k].filter(q => !have.has(same(key(q)))).map(q => k === 'face' ? Object.assign(q, { recent: true }) : q));
+}
