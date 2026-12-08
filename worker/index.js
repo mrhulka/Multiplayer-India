@@ -24,7 +24,10 @@ export class Hub {
     ctx.blockConcurrencyWhile(async () => game.useSeen(await ctx.storage.get('seen'), s => ctx.storage.put('seen', s)));
     // usage log for the admin dashboard
     sql.exec('CREATE TABLE IF NOT EXISTS ev (t INTEGER, kind TEXT, device TEXT, name TEXT, room TEXT, game TEXT, n INTEGER)');
-    game.useLog(e => sql.exec('INSERT INTO ev VALUES (?, ?, ?, ?, ?, ?, ?)', e.t, e.kind, e.device, e.name, e.room ?? null, e.game ?? null, e.n ?? null));
+    try { sql.exec('ALTER TABLE ev ADD COLUMN user TEXT'); } catch {} // stats are mapped to usernames
+    game.useLog(e => sql.exec('INSERT INTO ev (t, kind, device, name, room, game, n, user) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', e.t, e.kind, e.device, e.name, e.room ?? null, e.game ?? null, e.n ?? null, e.user ?? null));
+    sql.exec('CREATE TABLE IF NOT EXISTS users (key TEXT PRIMARY KEY, name TEXT, hash TEXT, t INTEGER)');
+    game.useUsers({ get: k => sql.exec('SELECT * FROM users WHERE key = ?', k).toArray()[0], put: u => sql.exec('INSERT INTO users VALUES (?, ?, ?, ?)', u.key, u.name, u.hash, u.t) });
     setInterval(game.ping, 10000);
   }
   async fetch(req) {
@@ -36,9 +39,13 @@ export class Hub {
       r.clients.add(c); w.closed.catch(() => r.clients.delete(c)); c.write(game.snapshot(r)); // stream closed by the device -> offline right away
       return new Response(readable, { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform', 'x-accel-buffering': 'no' } });
     }
-    if (u.pathname === '/api/me') { // a player's own totals, by the device id their browser keeps
-      const d = String(u.searchParams.get('device') || '').slice(0, 64);
-      return json(game.myStats(d ? this.sql.exec("SELECT kind, n FROM ev WHERE device = ? AND kind IN ('played', 'room')", d).toArray() : []));
+    if (u.pathname === '/api/user' && req.method === 'POST') { // create a username or sign in with its PIN
+      try { return json(await game.claimUser(await req.json())); } catch (e) { return json({ error: String(e) }, 400); }
+    }
+    if (u.pathname === '/api/me') { // a signed-in player's own totals
+      const name = game.userOf({ user: u.searchParams.get('user'), utoken: u.searchParams.get('token') });
+      if (!name) return json({ error: 'sign in' }, 401);
+      return json(game.myStats(this.sql.exec("SELECT kind, n FROM ev WHERE lower(user) = lower(?) AND kind IN ('played', 'room')", name).toArray()));
     }
     if (u.pathname.startsWith('/api/admin')) {
       if (u.pathname === '/api/admin/login') {

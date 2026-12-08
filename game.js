@@ -17,7 +17,24 @@ let seen = {}, saveSeen = () => {};
 const useSeen = (s, save) => { seen = s || {}; saveSeen = save; };
 // usage log for the admin dashboard: the host (Node file / Durable Object SQL) plugs storage in
 let record = () => {}; const useLog = fn => record = fn;
-const log = (kind, b, extra) => record({ t: Date.now(), kind, device: String(b.device || '').slice(0, 64), name: String(b.name || '').trim().slice(0, 16), ...extra }); // the host (Node file / Durable Object storage) plugs persistence in
+const log = (kind, b, extra) => record({ t: Date.now(), kind, device: String(b.device || '').slice(0, 64), name: String(b.name || '').trim().slice(0, 16), ...extra });
+// usernames: unique (case-insensitive), with a 4-digit PIN so the same person can sign in on another device.
+// The host plugs in storage (Durable Object SQL / a JSON file); this in-memory default serves tests.
+const mem = new Map(); let users = { get: k => mem.get(k), put: u => mem.set(u.key, u) };
+const useUsers = u => users = u;
+const ukey = u => String(u || '').trim().toLowerCase(), ufails = new Map();
+async function claimUser(b) { // create a username, or sign in to an existing one with its PIN; returns the token the device keeps
+  const name = String(b.user || '').trim(), pin = String(b.pin || ''), k = ukey(name), now = Date.now();
+  if (!/^[A-Za-z0-9_.]{3,16}$/.test(name)) throw 'Usernames are 3–16 letters, numbers, dots or underscores';
+  if (!/^\d{4}$/.test(pin)) throw 'The PIN must be 4 digits';
+  const tries = (ufails.get(k) || []).filter(t => t > now - 15 * 60e3);
+  if (tries.length >= 10) throw 'Too many wrong PINs. Try again in 15 minutes.';
+  const hash = await sha256(`lockit:${k}:${pin}`), u = users.get(k);
+  if (!u) { users.put({ key: k, name, hash, t: now }); return { user: name, token: hash, created: true }; }
+  if (u.hash !== hash) { ufails.set(k, [...tries, now]); throw 'That username is taken. If it’s yours, check your PIN.'; }
+  return { user: u.name, token: hash };
+}
+const userOf = b => { const u = b.user && users.get(ukey(b.user)); return u && u.hash === b.utoken ? u.name : null; }; // verified username or null // the host (Node file / Durable Object storage) plugs persistence in
 const keyOf = (game, q) => q.name ?? (game === 'face' ? q[1] : q[0]); // Pehchaan Kaun: one star can have several clues, so the clue is the key
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = randInt(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 function deal(game, n = ROUNDS) {
@@ -73,7 +90,7 @@ const send = r => { const d = `data: ${JSON.stringify(pub(r))}\n\n`; r.clients.f
 // one 'played' event per player when a game finishes; n = 1 for the winner(s) (top score, ties all win)
 function logResults(r) {
   const ps = Object.values(r.players), top = Math.max(0, ...ps.map(p => p.score));
-  for (const p of ps) record({ t: Date.now(), kind: 'played', device: p.device || '', name: p.name, room: r.code, game: r.game, n: top > 0 && p.score === top ? 1 : 0 });
+  for (const p of ps) record({ t: Date.now(), kind: 'played', device: p.device || '', name: p.name, user: p.name, room: r.code, game: r.game, n: top > 0 && p.score === top ? 1 : 0 });
 }
 // a player's own totals for their home screen
 const myStats = events => ({ played: events.filter(e => e.kind === 'played').length, won: events.filter(e => e.kind === 'played' && e.n).length, rooms: events.filter(e => e.kind === 'room').length });
@@ -118,17 +135,19 @@ const live = (r, id) => [...r.clients].some(c => c.pid === id);
 const allIn = r => Object.keys(r.players).every(id => id in r.answers || !live(r, id)) && Object.keys(r.answers).length > 0;
 const api = {
   // play 'tv': this device is the big screen; 'online': no shared screen, the host plays from their own device too
-  room(_, b) { let code; do code = Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[randInt(24)]).join(''); while (rooms[code]);
+  room(_, b) { const uname = userOf(b); if (!uname && !(b.play === 'tv' && b.tvapp)) throw 'sign in'; // only the TV app hosts without a username
+    if (uname) b = { ...b, name: uname };
+    let code; do code = Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[randInt(24)]).join(''); while (rooms[code]);
     const r = rooms[code] = { code, play: b.play === 'online' ? 'online' : 'tv', host: String(b.name || '').trim().slice(0, 16), token: crypto.randomUUID(), phase: 'lobby', players: {}, answers: {}, clients: new Set(), round: 0 };
-    log('room', b, { room: code, game: r.play }); r.hostDevice = b.device;
+    log('room', b, { room: code, game: r.play, user: uname || null }); r.hostDevice = b.device;
     return { code, token: r.token, play: r.play, ...(r.play === 'online' ? api.join(r, b) : {}) }; },
   // someone opened the site (once per page load); no room needed
   hit(_, b) { if (b.device) log('visit', b); return {}; },
-  // joining again puts you back in your own seat: same device, or same name while that player is offline
-  join(r, b) { const name = String(b.name || '').trim().slice(0, 16), device = String(b.device || '').slice(0, 64); if (!name) throw 'name required';
-    const seat = Object.entries(r.players).find(([id, p]) => (device && p.device === device) || (norm(p.name) === norm(name) && !live(r, id)));
-    if (seat) { const [id, p] = seat; p.name = name; p.device = device || p.device; send(r); return { id, secret: p.secret }; }
-    const id = crypto.randomUUID(), secret = crypto.randomUUID(); r.players[id] = { name, score: 0, secret, device }; log('join', b, { room: r.code }); send(r); return { id, secret }; },
+  // usernames are unique, so joining again with the same username always puts you back in your own seat
+  join(r, b) { const name = userOf(b), device = String(b.device || '').slice(0, 64); if (!name) throw 'sign in';
+    const seat = Object.entries(r.players).find(([, p]) => ukey(p.name) === ukey(name));
+    if (seat) { const [id, p] = seat; p.device = device || p.device; send(r); return { id, secret: p.secret }; }
+    const id = crypto.randomUUID(), secret = crypto.randomUUID(); r.players[id] = { name, score: 0, secret, device }; log('join', { ...b, name }, { room: r.code, user: name }); send(r); return { id, secret }; },
   start(r, b) { host(r, b); if (!Object.hasOwn(CFG, b.game)) throw 'bad game';
     if (Object.keys(r.players).length < 2) throw 'need 2 players';
     r.rounds = Math.min(MAX_ROUNDS, Math.max(MIN_ROUNDS, Math.round(+b.rounds) || ROUNDS));
@@ -200,4 +219,4 @@ const adminLogout = t => sessions.delete(t);
 // heartbeat: keeps idle streams open through proxies, and lets devices notice a dead stream and reconnect
 const ping = () => Object.values(rooms).forEach(r => r.clients.forEach(c => c.write(`event: ping\ndata: ${Date.now()}\n\n`)));
 
-module.exports = { logResults, myStats, stats, useLog, adminLogin, adminOk, adminLogout, sha256, api, live, quizPoints, spellPoints, slug, call, getRoom, snapshot, ping, useSeen, km, rankPoints, circlePoints, deal, markSeen, ROUNDS };
+module.exports = { claimUser, userOf, useUsers, logResults, myStats, stats, useLog, adminLogin, adminOk, adminLogout, sha256, api, live, quizPoints, spellPoints, slug, call, getRoom, snapshot, ping, useSeen, km, rankPoints, circlePoints, deal, markSeen, ROUNDS };

@@ -27,21 +27,25 @@ assert.strictEqual(quizPoints(true, 0, 30000), 1000); assert.strictEqual(quizPoi
 assert.strictEqual(quizPoints(true, 15000, 30000), 750); assert.strictEqual(quizPoints(false, 10, 30000), 0);
 for (const q of Q.dahi) assert(q[3] && new Set([q[1], ...q[2]]).size === 4, 'bad puzzle: ' + q[0]);
 
-// rejoining: same device -> same seat; same name while offline -> same seat; same name while online -> a new player
-const { api, getRoom } = require('./game');
-{ const { code } = api.room(null, { play: 'tv', name: 'Host' }), r = getRoom(code), conn = id => r.clients.add({ pid: id, write() {} });
-  const a = api.join(r, { name: 'Priya', device: 'dev-1' }); conn(a.id);
-  assert.strictEqual(api.join(r, { name: 'Priya', device: 'dev-1' }).id, a.id, 'same device rejoins its seat');
-  assert.notStrictEqual(api.join(r, { name: 'priya ', device: 'dev-2' }).id, a.id, 'a second online Priya is a new player');
-  r.clients.clear(); // everyone dropped off
-  assert.strictEqual(api.join(r, { name: 'PRIYA', device: 'dev-9' }).id, a.id, 'same name while offline takes the seat back');
-  assert.strictEqual(Object.keys(r.players).length, 2); }
+// usernames: test accounts straight into the store (claimUser itself is checked at the end)
+const { api, getRoom } = require('./game'), T = new Map();
+require('./game').useUsers({ get: k => T.get(k), put: u => T.set(u.key, u) });
+const U = (n, device = n) => { T.set(n.toLowerCase(), { key: n.toLowerCase(), name: n, hash: 'h' + n }); return { user: n, utoken: 'h' + n, device }; };
+
+// joining needs a signed-in username; the same username always gets its own seat back
+{ const { code } = api.room(null, { play: 'tv', tvapp: true, name: 'Lock It TV' }), r = getRoom(code);
+  assert.throws(() => api.join(r, { name: 'Priya', device: 'x' }), /sign in/, 'no username, no entry');
+  assert.throws(() => api.join(r, { user: 'Priya', utoken: 'wrong' }), /sign in/, 'a wrong token is refused');
+  const a = api.join(r, U('Priya', 'dev-1'));
+  assert.strictEqual(api.join(r, U('Priya', 'dev-2')).id, a.id, 'same username on another device rejoins its seat');
+  api.join(r, U('Arjun')); assert.strictEqual(Object.keys(r.players).length, 2);
+  assert.throws(() => api.room(null, { play: 'online', name: 'X' }), /sign in/, 'hosting on the web needs a username too'); }
 
 // a game needs 2 players; AtaaPataa opens with the briefing, which the host can skip
 { const { call } = require('./game');
-  const { code, token } = call('room', { play: 'tv', name: 'H' });
+  const { code, token } = call('room', { play: 'tv', ...U('H') });
   assert.throws(() => call('start', { room: code, token, game: 'num' }), /need 2 players/);
-  call('join', { room: code, name: 'A', device: 'a' }); call('join', { room: code, name: 'B', device: 'b' });
+  call('join', { room: code, ...U('A') }); call('join', { room: code, ...U('B') });
   call('start', { room: code, token, game: 'map' }); const r = require('./game').getRoom(code);
   assert.strictEqual(r.phase, 'brief'); call('go', { room: code, token }); assert.strictEqual(r.phase, 'question'); assert.strictEqual(r.mode, 'pin');
   call('lobby', { room: code, token }); }
@@ -75,3 +79,11 @@ for (const [game, key] of [['map', q => q.name], ['num', q => q[0]], ['face', q 
   assert.strictEqual(deal(game).length, ROUNDS); // exhausted → fresh cycle
 }
 console.log(`ok · ${Q.map.length} places · ${Q.num.length} Andaaza · ${Q.face.length} celebrities · ${Q.dahi.length} puzzles · ${Q.kbq.length} quiz (at 8 rounds: ${[Q.map, Q.num, Q.dahi].map(b => Math.floor(b.length / ROUNDS)).join(' / ')} / ${Math.floor(Q.face.filter(q => q.recent).length / Math.round(ROUNDS * 0.8))} games with no repeats; AtaaPataa / Andaaza / Dahi / Pehchaan Kaun)`);
+
+// creating a username, signing in again with the PIN, wrong PIN and taken names
+(async () => { const { claimUser } = require('./game');
+  const made = await claimUser({ user: 'Meera_K', pin: '4321' }); assert(made.created && made.token);
+  assert.strictEqual((await claimUser({ user: 'meera_k', pin: '4321' })).token, made.token, 'same username + PIN signs in (any letter case)');
+  await assert.rejects(claimUser({ user: 'MEERA_K', pin: '0000' }), /taken/);
+  await assert.rejects(claimUser({ user: 'a b', pin: '1234' }), /letters/); await assert.rejects(claimUser({ user: 'Zed', pin: '12' }), /4 digits/);
+})().catch(e => { console.error(e); process.exit(1); });

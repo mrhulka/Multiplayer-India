@@ -83,7 +83,8 @@ body.web #app { max-width: 1240px; gap: 0; padding-bottom: 0; }
 .codebox p { flex-basis: 100%; }
 .namebox { gap: 10px; max-width: 520px; }
 .namebox .inline { display: flex; gap: 10px; flex-wrap: wrap; }
-.namebox input { flex: 1 1 220px; width: auto; text-align: left; }
+.namebox input { text-align: left; }
+.namebox .inline input { flex: 1 1 160px; width: auto; }
 .namebox button { flex: 0 0 auto; }
 .art { display: block; width: 100%; height: auto; }
 .stickers { position: relative; height: clamp(300px, 36vw, 480px); }

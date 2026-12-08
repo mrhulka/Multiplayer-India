@@ -44,7 +44,8 @@ const savedRounds = g => { try { return +localStorage['dpg-rounds-' + g] || 8; }
 const store = { get() { try { return JSON.parse(localStorage.lockit || sessionStorage.dpg || '{}'); } catch { return {}; } }, set(v) { try { localStorage.lockit = JSON.stringify(v); } catch {} } };
 let me = store.get(), S, key, tick, es, guess, maps = [], skew = 0, lastSeen = 0; // skew = server clock - this device's clock
 me.device ||= crypto.randomUUID?.() || String(Math.random()).slice(2) + Date.now(); // lets a rejoin find your seat again
-const fresh = () => ({ name: me.name, device: me.device });
+const fresh = () => ({ name: me.name, device: me.device, user: me.user, utoken: me.utoken }); // username + its token stay across rooms
+const cred = () => ({ name: me.name, device: me.device, user: me.user, utoken: me.utoken });
 const linkRoom = new URLSearchParams(location.search).get('room')?.toUpperCase();
 if (linkRoom && me.room !== linkRoom) me = fresh();
 const save = () => store.set(me);
@@ -62,14 +63,24 @@ const joinUrl = code => `${location.origin}/?room=${code}`;
 
 // ---------- entry: name first, then create or join ----------
 const STICKERS = `<div class="stickers" aria-hidden="true">${['map', 'num', 'face', 'dahi'].map(g => `<div class="stk g-${g}">${GLYPH[g]}</div>`).join('')}<span class="tag t1">${CHECK}Locked in!</span><span class="tag t2">+1000</span></div>`;
-const heroCopy = inner => `<section class="hero"><div class="stack hero-copy rise"><span class="eyebrow">4 games · no app · just phones</span>
+const heroCopy = inner => `<section class="hero"><div class="stack hero-copy rise"><span class="eyebrow">5 games · no app · just phones</span>
   <h1 class="display-xl">Phones out.<br>Game on.</h1><p class="lede">Game night with your friends, wherever they are. Everyone answers on their phone. Fastest and closest wins.</p>${inner}</div>${STICKERS}</section>`;
 function nameScreen() {
   document.body.className = 'web';
-  html(`<header class="site-head rise">${LOGO}</header>` + heroCopy(`<form id="f" class="stack namebox"><label for="n">First things first. What should we call you?</label>
-    <div class="inline"><input id="n" maxlength="16" autocomplete="nickname" placeholder="Your name" value="${esc(me.name)}" required><button>Let’s go</button></div></form>`));
+  // a unique username is required before joining or hosting; the PIN lets the same person sign in on another device
+  html(`<header class="site-head rise">${LOGO}</header>` + heroCopy(`<form id="f" class="stack namebox"><label for="n">Pick your username. It’s yours alone, and your wins are saved to it.</label>
+    <input id="n" maxlength="16" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="e.g. priya_k" pattern="[A-Za-z0-9_.]{3,16}" value="${esc(me.user || (me.name || '').replace(/[^A-Za-z0-9_.]/g, ''))}" required>
+    <label for="pin">4-digit PIN <span class="muted" style="font-weight:600">(to sign in on another phone)</span></label>
+    <div class="inline"><input id="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="4" pattern="[0-9]{4}" placeholder="••••" required><button>Let’s go</button></div>
+    <p class="muted" style="font-size:14px">Already have a username? Enter it with your PIN to sign back in.</p><p id="err" class="accent" role="alert"></p></form>`));
   if (!coarse()) $('#n').focus();
-  $('#f').onsubmit = e => { e.preventDefault(); me.name = $('#n').value.trim(); if (!me.name) return; const first = !store.get().name; save(); if (first) hit(); linkRoom ? join(linkRoom) : home(); };
+  $('#f').onsubmit = async e => {
+    e.preventDefault(); const btn = $('#f button'); btn.disabled = true;
+    const r = await post('user', { user: $('#n').value.trim(), pin: $('#pin').value.trim() }); btn.disabled = false;
+    if (r.error) return $('#err').textContent = r.error === 'offline' ? 'No connection. Try again.' : r.error;
+    const first = !store.get().user; me = { ...me, name: r.user, user: r.user, utoken: r.token }; save(); if (first) hit();
+    toast(r.created ? `Welcome, ${r.user}! Your username is saved.` : `Welcome back, ${r.user}!`); linkRoom ? join(linkRoom) : home();
+  };
 }
 // TV app: no website pages. Logo splash, then straight into a same-room game (QR + players); a fresh room whenever one ends
 const splash = then => { html('<div class="splash"><img src="/logo.png" alt="Lock It" width="470" height="200"></div>'); setTimeout(then, 1600); };
@@ -77,7 +88,7 @@ function home(msg = '') {
   if (TVAPP) return splash(() => create('tv'));
   document.body.className = 'web';
   const steps = [['map', 'Open it on a big screen', 'A laptop or TV in the room, or just send the link.'], ['num', 'Friends join on their phones', 'Scan the QR or open the link. Type a name and they’re in.'], ['dahi', 'Lock it in', '25 seconds a question. Answers and points show on every screen.']];
-  html(`<header class="site-head rise">${LOGO}<nav><a href="#games">Games</a><a href="#how">How it works</a>${TVAPP ? '' : '<a href="#tv">TV app</a>'}<button class="who" id="rename"><span class="av">${esc(me.name[0].toUpperCase())}</span>${esc(me.name)}</button></nav></header>`
+  html(`<header class="site-head rise">${LOGO}<nav><a href="#games">Games</a><a href="#how">How it works</a>${TVAPP ? '' : '<a href="#tv">TV app</a>'}<button class="who" id="rename" title="Switch user"><span class="av">${esc(me.name[0].toUpperCase())}</span>${esc(me.name)}</button></nav></header>`
     + heroCopy(`${msg ? `<p class="card">${esc(msg)}</p>` : ''}<div class="mystats" id="mine" aria-live="polite"></div><div class="modes">
       <button class="mode" data-play="tv"><b>Same room ${ARROW}</b><small>This screen becomes the big game board (TV or laptop). Everyone, you too, plays on their phone.</small></button>
       <button class="mode ghost" data-play="online"><b>Play online ${ARROW}</b><small>No shared screen. Everyone, you too, plays on their own device, from anywhere.</small></button></div>
@@ -91,20 +102,22 @@ function home(msg = '') {
     <section id="how" class="section pad"><div class="section-head"><h2>Three steps, zero setup</h2></div>
       <ol class="steps">${steps.map(([g, t, d], i) => `<li class="g-${g}"><span class="n">${i + 1}</span><div><b>${t}</b><span class="txt">${d}</span></div></li>`).join('')}</ol></section>
     <footer class="site-foot"><span class="muted">Lock It · ${esc(location.host)}</span>${shareBar(location.origin, 'Game night with your friends, wherever they are. Play Lock It:')}</footer>`);
-  $('#rename').onclick = nameScreen;
-  fetch('/api/me?device=' + encodeURIComponent(me.device)).then(r => r.json()).then(m => { const el = $('#mine'); if (el && m.played + m.rooms) el.innerHTML =
+  $('#rename').onclick = () => { me = { device: me.device }; save(); nameScreen(); }; // switch user
+  fetch(`/api/me?user=${encodeURIComponent(me.user)}&token=${encodeURIComponent(me.utoken)}`).then(r => r.json()).then(m => { const el = $('#mine'); if (el && m.played + m.rooms) el.innerHTML =
     `<span class="label">Your Lock It</span><div><b>${fmt(m.played)}</b><small>games played</small></div><div><b>${fmt(m.won)}</b><small>games won</small></div><div><b>${fmt(m.rooms)}</b><small>rooms created</small></div>`; }).catch(() => {});
   if (TVAPP) $('[data-play]').focus(); // the remote starts on "Same room"
   document.querySelectorAll('[data-play]').forEach(b => b.onclick = () => create(b.dataset.play));
   $('#j').onsubmit = e => { e.preventDefault(); join($('#c').value.trim().toUpperCase()); };
 }
 async function create(play) {
-  const r = await post('room', { play, name: me.name, device: me.device });
+  const r = await post('room', { play, ...cred(), tvapp: TVAPP || undefined });
+  if (r.error === 'sign in') return nameScreen();
   if (r.error) return toast('Couldn’t start a room. Check your connection and try again.');
   me = { ...fresh(), room: r.code, token: r.token, id: r.id, secret: r.secret }; save(); connect();
 }
 async function join(code) {
-  const r = await post('join', { room: code, name: me.name, device: me.device });
+  const r = await post('join', { room: code, ...cred() });
+  if (r.error === 'sign in') return nameScreen();
   if (r.error) { const err = r.error === 'no room' ? `Couldn’t find room ${code}. Check the code?` : r.error === 'offline' ? 'No connection. Try again.' : r.error; return $('#err') ? $('#err').textContent = err : home(err); }
   me = { ...fresh(), room: code, id: r.id, secret: r.secret }; save(); history.replaceState(null, '', '/?room=' + code); connect();
 }
@@ -376,5 +389,5 @@ const hit = () => post('hit', { device: me.device, name: me.name }, 1); // count
 if (me.name) hit();
 document.documentElement.classList.toggle('tvapp', TVAPP);
 if (TVAPP) { me.name ||= 'Lock It TV'; save(); me.room ? splash(() => connect(true)) : home(); } // the TV is always the host screen
-else if (!me.name) nameScreen(); else if (me.room) connect(true); else if (linkRoom) join(linkRoom); else home();
+else if (!me.utoken) nameScreen(); // no username yet: that comes first else if (me.room) connect(true); else if (linkRoom) join(linkRoom); else home();
 </script></body></html>
