@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#ECE5D8">
 <title>Lock It · game night with your friends, wherever they are</title>
 <meta name="description" content="Multiplayer game night with your friends, wherever they are. Same room or different cities, everyone plays on their phone. No app needed.">
-<meta property="og:title" content="Lock It · game night with your friends, wherever they are"><meta property="og:description" content="AtaaPataa, Andaaza Apna Apna, Pehchaan Kaun and Dimaag Ka Dahi. Open on a laptop or TV, play on your phones. No app needed.">
+<meta property="og:title" content="Lock It · game night with your friends, wherever they are"><meta property="og:description" content="Five desi party games: AtaaPataa, Andaaza Apna Apna, Pehchaan Kaun, Dimaag Ka Dahi and Kaun Banega QuizPati. Play on your phones, no app needed.">
 <meta property="og:image" content="https://inmyopinion.in/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@500;600;700&display=swap">
@@ -59,7 +59,9 @@ const PIN_SVG = c => `<svg viewBox="0 0 24 32" width="30" height="40" aria-hidde
 const pinIcon = (c = '#FF8A3D') => L.divIcon({ className: 'pin', html: PIN_SVG(c), iconSize: [30, 40], iconAnchor: [15, 39], tooltipAnchor: [0, -32] });
 const buzz = ms => navigator.vibrate?.(ms);
 const INDIA = [[6.5, 68.1], [35.6, 97.4]];
-const joinUrl = code => `${location.origin}/?room=${code}`;
+// room links carry the sharer's username, so the WhatsApp preview can say who's inviting
+const joinUrl = code => `${location.origin}/?room=${code}${me.user ? '&by=' + encodeURIComponent(me.user) : ''}`;
+const inviteText = code => me.user ? `${me.user} has invited you to play Lock It! Room ${code}:` : `Join our Lock It game! Room ${code}:`;
 
 // ---------- entry: name first, then create or join ----------
 const DOODLES = `<i class="confetti-dots"></i>
@@ -219,17 +221,17 @@ function lobby(s) {
       <div class="lobby"><aside class="card stack join rise"><span class="label">Scan with your phone to join. Yes, the host too.</span><div class="qr" id="qr"></div>
         <p class="muted">or open <b style="color:var(--ink)">${esc(location.host)}</b> and type</p>
         <div class="tiles">${[...s.code].map((ch, i) => `<span class="pop" style="--d:${.1 + i * .08}s">${ch}</span>`).join('')}</div>
-        <div class="far"><span class="label">Someone not in the room? Send the link</span>${shareBar(joinUrl(s.code), `Join my Lock It game! Room ${s.code}:`)}</div></aside>${picker}${players}</div>`);
+        <div class="far"><span class="label">Someone not in the room? Send the link</span>${shareBar(joinUrl(s.code), inviteText(s.code))}</div></aside>${picker}${players}</div>`);
     new QRCode($('#qr'), { text: joinUrl(s.code), width: 212, height: 212, colorDark: '#1C1A24', colorLight: '#FFFFFF' });
   } else if (isHost()) { // online host
     html(`<header class="site-head rise">${LOGO}<span class="row"><span class="pill">Room ${s.code}</span>${endBtn()}</span></header>
       <div class="lobby"><aside class="card stack join invite rise"><h2>Invite your friends</h2><p class="muted">You play from this phone. Drop the link in the group chat.</p>
-        <input id="link" readonly value="${esc(joinUrl(s.code))}" aria-label="Invite link" onfocus="this.select()">${shareBar(joinUrl(s.code), `${me.name} invited you to play Lock It! Room ${s.code}:`)}</aside>${picker}${players}</div>`);
+        <input id="link" readonly value="${esc(joinUrl(s.code))}" aria-label="Invite link" onfocus="this.select()">${shareBar(joinUrl(s.code), inviteText(s.code))}</aside>${picker}${players}</div>`);
   } else {
     html(`<div class="row rise"><span class="label">Players</span><span class="muted" id="count"></span></div>${pills()}
       <div class="stack rise" style="margin-top:3vh;align-items:center;text-align:center;--d:.05s"><div class="check">${CHECK}</div>
       <h1>You’re in, ${esc(mine()?.name || me.name)}!</h1><p class="muted">${esc(s.host || 'The host')} is picking a game. Warm up those thumbs.</p></div>
-      <div class="card stack rise" style="--d:.15s"><span class="label">Room’s better full. Invite people</span>${shareBar(joinUrl(s.code), `Join our Lock It game! Room ${s.code}:`)}</div>`);
+      <div class="card stack rise" style="--d:.15s"><span class="label">Room’s better full. Invite people</span>${shareBar(joinUrl(s.code), inviteText(s.code))}</div>`);
   }
 }
 

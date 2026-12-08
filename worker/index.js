@@ -78,6 +78,18 @@ async function servePhoto(req, env, ctx, key) {
   ctx.waitUntil(cache.put(req, res.clone()));
   return res;
 }
+// room links (?room=ABCD&by=name): the link preview says who's inviting
+function invitePage(url) {
+  const code = (url.searchParams.get('room') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+  if (!code) return page;
+  const by = (url.searchParams.get('by') || '').replace(/[^A-Za-z0-9_.]/g, '').slice(0, 16);
+  const title = by ? `${by} has invited you to play Lock It` : 'You’re invited to play Lock It';
+  const desc = `Room ${code} is open. Five desi party games on your phone: guess the city, the number, the star. No app needed.`;
+  return page.replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`)
+    .replace(/(<meta property="og:title" content=")[^"]*/, `$1${title}`)
+    .replace(/(<meta property="og:description" content=")[^"]*/, `$1${desc}`)
+    .replace(/(<meta name="description" content=")[^"]*/, `$1${desc}`);
+}
 const file = (body, type) => new Response(body, { headers: { 'content-type': type, 'cache-control': 'no-cache' } });
 export default {
   fetch(req, env, ctx) {
@@ -92,6 +104,6 @@ export default {
     // the Android TV app; /tv is short enough to type with a TV remote
     if (pathname === '/tv' || pathname === '/lock-it-tv.apk') return new Response(apk, { headers: { 'content-type': 'application/vnd.android.package-archive', 'content-disposition': 'attachment; filename="lock-it-tv.apk"', 'cache-control': 'no-cache' } });
     if (pathname === '/admin') return file(admin, 'text/html; charset=utf-8');
-    return pathname === '/style.css' ? file(css, 'text/css; charset=utf-8') : file(page, 'text/html; charset=utf-8'); // every other path is the app
+    return pathname === '/style.css' ? file(css, 'text/css; charset=utf-8') : file(invitePage(new URL(req.url)), 'text/html; charset=utf-8'); // every other path is the app
   },
 };
