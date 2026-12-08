@@ -490,3 +490,17 @@ body.tv .pod b { font-size: 22px; } body.tv .pod small { font-size: 16px; } body
 .lobby .game select { height: 40px; padding: 0 8px; font-size: 13px; min-width: 0; }
 .players .chips:empty { display: none; }
 .lobby .games { flex-grow: 0; align-content: start; }
+
+/* ===== Type fix: Anton has one weight, so never fake-bold it, never squeeze it, and keep it for big sizes only ===== */
+h1, h2, h3, .display, .clock b, .secs, .answer, .points, .res .pts, .mystats b, .tiles span, input.code, .pod .ava, .answer-chip b { font-weight: 400; font-synthesis: none; }
+h1, h2, h3 { letter-spacing: .012em; }
+h2 { font-size: clamp(26px, 1vw + 18px, 30px); }
+.answer, .points { letter-spacing: .01em; }
+/* small labels: bold Inter reads better than a condensed display face */
+.mode b { font: 800 19px/1.2 Inter, sans-serif; letter-spacing: -.01em; }
+.gname { font: 800 clamp(17px, .4vw + 14px, 20px) Inter, sans-serif; letter-spacing: -.01em; }
+.wins { font: 800 17px Inter, sans-serif; }
+.steps .n, .board .n, .opt b, .lbi b { font-family: Inter, sans-serif; font-weight: 800; }
+.demo .pts, .tag.t2 { font-family: Inter, sans-serif; font-weight: 800; letter-spacing: -.01em; }
+.result-panel .ans b { font: 800 18px Inter, sans-serif; letter-spacing: -.01em; }
+.show h3 { font-size: 28px; }
