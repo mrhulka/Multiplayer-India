@@ -13,6 +13,11 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform', 'x-accel-buffering': 'no' });
     res.pid = u.searchParams.get('id'); r.clients.add(res); req.on('close', () => r.clients.delete(res)); res.write(game.snapshot(r)); return;
   }
+  if (u.pathname === '/api/me') {
+    const d = u.searchParams.get('device'); let ev = [];
+    try { ev = fs.readFileSync(USAGE, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(e => d && e.device === d); } catch {}
+    return json(200, game.myStats(ev));
+  }
   if (u.pathname.startsWith('/api/admin')) { // ADMIN_USER + ADMIN_PASS_HASH (sha256 hex of the password) in the environment
     let body = ''; req.on('data', d => body += d);
     return req.on('end', async () => {

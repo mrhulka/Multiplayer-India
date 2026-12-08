@@ -70,8 +70,15 @@ const pub = r => ({ v: r.v = (r.v || 0) + 1, now: Date.now(), code: r.code, play
   reveal: r.reveal });
 const send = r => { const d = `data: ${JSON.stringify(pub(r))}\n\n`; r.clients.forEach(c => c.write(d)); };
 
+// one 'played' event per player when a game finishes; n = 1 for the winner(s) (top score, ties all win)
+function logResults(r) {
+  const ps = Object.values(r.players), top = Math.max(0, ...ps.map(p => p.score));
+  for (const p of ps) record({ t: Date.now(), kind: 'played', device: p.device || '', name: p.name, room: r.code, game: r.game, n: top > 0 && p.score === top ? 1 : 0 });
+}
+// a player's own totals for their home screen
+const myStats = events => ({ played: events.filter(e => e.kind === 'played').length, won: events.filter(e => e.kind === 'played' && e.n).length, rooms: events.filter(e => e.kind === 'room').length });
 function ask(r) {
-  if (r.round >= r.rounds) { r.phase = 'final'; r.q = null; return send(r); }
+  if (r.round >= r.rounds) { r.phase = 'final'; r.q = null; logResults(r); return send(r); }
   r.q = r.deck[r.round++]; markSeen(r.game, r.q); r.answers = {}; r.reveal = null; r.phase = 'question'; r.askedAt = Date.now(); r.endsAt = r.askedAt + cfg(r).ask;
   r.mode = r.game === 'map' && r.round % 2 === 0 ? 'circle' : 'pin'; // alternate pin / circle rounds
   if (mcq(r.game)) r.opts = shuffle([r.q[1], ...r.q[2]]);
@@ -193,4 +200,4 @@ const adminLogout = t => sessions.delete(t);
 // heartbeat: keeps idle streams open through proxies, and lets devices notice a dead stream and reconnect
 const ping = () => Object.values(rooms).forEach(r => r.clients.forEach(c => c.write(`event: ping\ndata: ${Date.now()}\n\n`)));
 
-module.exports = { stats, useLog, adminLogin, adminOk, adminLogout, sha256, api, live, quizPoints, spellPoints, slug, call, getRoom, snapshot, ping, useSeen, km, rankPoints, circlePoints, deal, markSeen, ROUNDS };
+module.exports = { logResults, myStats, stats, useLog, adminLogin, adminOk, adminLogout, sha256, api, live, quizPoints, spellPoints, slug, call, getRoom, snapshot, ping, useSeen, km, rankPoints, circlePoints, deal, markSeen, ROUNDS };

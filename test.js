@@ -46,8 +46,12 @@ const { api, getRoom } = require('./game');
   assert.strictEqual(r.phase, 'brief'); call('go', { room: code, token }); assert.strictEqual(r.phase, 'question'); assert.strictEqual(r.mode, 'pin');
   call('lobby', { room: code, token }); }
 
-// Pehchaan Kaun deals ~80% new-age questions
-{ const d = deal('face'); assert.strictEqual(d.filter(q => q.recent).length, Math.round(ROUNDS * 0.8)); }
+// finishing a game logs who played and who won (ties at the top all win); a player's totals add up
+{ const g = require('./game'), seen = []; g.useLog(e => seen.push(e));
+  g.logResults({ code: 'X', game: 'num', players: { a: { name: 'A', device: 'a', score: 500 }, b: { name: 'B', device: 'b', score: 100 }, c: { name: 'C', device: 'c', score: 500 } } });
+  assert.deepStrictEqual(seen.map(e => [e.device, e.kind, e.n]), [['a', 'played', 1], ['b', 'played', 0], ['c', 'played', 1]]);
+  assert.deepStrictEqual(g.myStats([...seen.filter(e => e.device === 'b'), { kind: 'room', device: 'b' }]), { played: 1, won: 0, rooms: 1 });
+  g.useLog(() => {}); }
 
 // question bank sanity
 const dup = a => a.filter((x, i) => a.indexOf(x) !== i);

@@ -36,6 +36,10 @@ export class Hub {
       r.clients.add(c); w.closed.catch(() => r.clients.delete(c)); c.write(game.snapshot(r)); // stream closed by the device -> offline right away
       return new Response(readable, { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform', 'x-accel-buffering': 'no' } });
     }
+    if (u.pathname === '/api/me') { // a player's own totals, by the device id their browser keeps
+      const d = String(u.searchParams.get('device') || '').slice(0, 64);
+      return json(game.myStats(d ? this.sql.exec("SELECT kind, n FROM ev WHERE device = ? AND kind IN ('played', 'room')", d).toArray() : []));
+    }
     if (u.pathname.startsWith('/api/admin')) {
       if (u.pathname === '/api/admin/login') {
         try { return json(await game.adminLogin(await req.json(), { user: this.env.ADMIN_USER, hash: this.env.ADMIN_PASS_HASH })); }

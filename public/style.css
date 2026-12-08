@@ -147,6 +147,27 @@ a.btn:hover { transform: translateY(-2px); }
 .splash img { width: min(56vw, 720px); height: auto; animation: pop .8s var(--spring) both; }
 .tvapp .far, .tvapp .sharecard { display: none !important; }
 
+/* live leaderboard: a scrolling strip on phones, a ranked list on the host screen */
+.lb { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; flex-shrink: 0; }
+.lb::-webkit-scrollbar { display: none; }
+.lbi { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; padding: 5px 10px 5px 5px; border-radius: 99px; background: var(--surface); border: 1.5px solid var(--line); font-size: 13px; font-weight: 600; transition: background .25s; }
+.lbi b { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--line); font-size: 12px; }
+.lbi:first-child b { background: var(--map); }
+.lbi em { font-style: normal; font-weight: 800; font-variant-numeric: tabular-nums; }
+.lbi.me { border-color: var(--ink); }
+.lbi.done { background: var(--ink); color: var(--on-ink); border-color: var(--ink); } .lbi.done b { background: var(--dahi); color: var(--ink); }
+.lb.col { flex-direction: column; overflow: visible; }
+.lb.col .lbi { padding: 8px 14px 8px 8px; border-radius: 16px; font-size: clamp(15px, .4vw + 13px, 18px); background: var(--bg); }
+.lb.col .lbi b { width: 32px; height: 32px; font-size: 15px; }
+.lb.col .lbi span { flex-grow: 1; }
+.lb.col .lbi.done { background: var(--ink); }
+.mystats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; max-width: 560px; }
+.mystats:empty { display: none; }
+.mystats .label { grid-column: 1 / -1; }
+.mystats div { background: var(--surface); border: 1.5px solid var(--line); border-radius: 18px; padding: 12px 14px; display: flex; flex-direction: column; }
+.mystats b { font: 800 28px/1 var(--display); }
+.mystats small { color: var(--muted); font-size: 13px; }
+
 /* share + toast */
 .sharebar { display: flex; flex-wrap: wrap; gap: 8px; }
 .sh { display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; min-height: 44px; border-radius: 99px; font: 600 14px Inter, sans-serif; color: var(--ink); background: var(--surface); border: 1.5px solid var(--line2); text-decoration: none; box-shadow: none; }
