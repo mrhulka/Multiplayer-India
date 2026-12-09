@@ -3,12 +3,16 @@ const randInt = n => crypto.getRandomValues(new Uint32Array(1))[0] % n; // Web C
 const Q = require('./questions');
 // photos are served by the game itself (photos/<slug>.jpg); questions.js keeps the Wikimedia source URL
 const slug = n => n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-const photo = q => q?.img ? `/photos/${slug(q.name)}.jpg` : undefined;
+// Brand Baaja logos are photos/l-<hid(logo)>.png (lettering erased); full = the untouched logo, shown on the reveal
+const hid = s => { let h = 2166136261; for (const c of s + ':lockit') h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0).toString(36); }; // file names that don't spell the brand
+const photo = (q, full) => q?.logo ? `/photos/l-${hid(q.logo)}${full && q.full ? '-full' : ''}.png` : q?.img ? `/photos/${slug(q.name)}.jpg` : undefined;
 const BRIEF = 20000; // AtaaPataa: how-to-play screen before the first question (host can skip)
 const ROUNDS = 8, MIN_ROUNDS = 3, MAX_ROUNDS = 20, EXACT_BONUS = 200, MIN_R = 25, MAX_R = 1000;
 // per game: ms to answer, ms the results stay up before the next question
-const CFG = { map: { ask: 25000, reveal: 5000 }, num: { ask: 25000, reveal: 5000 }, face: { ask: 25000, reveal: 5000 }, dahi: { ask: 30000, reveal: 5000 }, kbq: { ask: 30000, reveal: 5000 } };
+const CFG = { map: { ask: 25000, reveal: 5000 }, num: { ask: 25000, reveal: 5000 }, face: { ask: 25000, reveal: 5000 }, dahi: { ask: 30000, reveal: 5000 }, kbq: { ask: 30000, reveal: 5000 }, logo: { ask: 25000, reveal: 5000 } };
 const mcq = g => g === 'dahi' || g === 'kbq'; // four-option rounds: Dimaag Ka Dahi and Kaun Banega QuizPati
+const typed = g => g === 'face' || g === 'logo'; // spelled answers: Pehchaan Kaun and Brand Baaja
+const blanks = name => name.replace(/[\p{L}\p{N}]/gu, '_'); // Brand Baaja clue: one box per letter, spaces and & ' - kept
 const GRACE = 1500; // answers sent right at the buzzer still count (network delay)
 const rooms = {};
 // No-repeat: remember every question asked (across rooms and restarts) and only deal unseen ones until the bank runs out.
@@ -81,7 +85,7 @@ function spellPoints(typed, answers) {
 
 const cfg = r => CFG[r.game] || CFG.map;
 const pub = r => ({ v: r.v = (r.v || 0) + 1, now: Date.now(), code: r.code, play: r.play, host: r.host, secs: cfg(r).ask / 1000, phase: r.phase, game: r.game, mode: r.mode, round: r.round, total: r.rounds || ROUNDS, endsAt: r.endsAt,
-  prompt: r.q && (r.game === 'face' ? r.q[1] : r.q.name ?? r.q[0]), options: mcq(r.game) && r.phase === 'question' ? r.opts : undefined,
+  prompt: r.q && (r.game === 'logo' ? 'Kiska logo hai?' : r.game === 'face' ? r.q[1] : r.q.name ?? r.q[0]), blanks: r.game === 'logo' && r.q ? blanks(r.q.name) : undefined, options: mcq(r.game) && r.phase === 'question' ? r.opts : undefined,
   img: photo(r.q), photoOnly: !!(r.q?.wiki && r.q?.img), next: r.phase === 'reveal' ? photo(r.deck?.[r.round]) : undefined, unit: r.game === 'num' ? r.q?.[2] : undefined,
   players: Object.entries(r.players).map(([id, p]) => ({ id, name: p.name, score: p.score, answered: id in r.answers })),
   reveal: r.reveal });
@@ -109,9 +113,9 @@ function reveal(r) {
     const right = r.opts.indexOf(r.q[1]); ans = r.q[1];
     pts = Object.fromEntries(ids.map(id => [id, quizPoints(r.answers[id].pick === right, r.answers[id].ms, cfg(r).ask)]));
     extra = { options: r.opts, right, picks: r.opts.map((_, i) => ids.filter(id => r.answers[id].pick === i).map(id => r.players[id].name)) };
-  } else if (game === 'face') {
-    ans = r.q[0];
-    const sp = Object.fromEntries(ids.map(id => [id, spellPoints(r.answers[id].text, [r.q[0], ...(r.q[2] || [])])]));
+  } else if (typed(game)) {
+    ans = game === 'face' ? r.q[0] : r.q.name;
+    const sp = Object.fromEntries(ids.map(id => [id, spellPoints(r.answers[id].text, game === 'face' ? [r.q[0], ...(r.q[2] || [])] : [ans])]));
     pts = Object.fromEntries(ids.map(id => [id, sp[id].points])); extra = { clue: r.q[1], exactIds: ids.filter(id => sp[id].exact) };
   } else {
     const map = game === 'map'; ans = map ? { lat: r.q.lat, lng: r.q.lng } : r.q[1];
@@ -120,11 +124,11 @@ function reveal(r) {
     if (!map) for (const id of ids) if (errs[id] === 0) pts[id] += EXACT_BONUS;
   }
   for (const id in pts) r.players[id].score += pts[id];
-  r.reveal = { answer: ans, unit: game === 'map' ? 'km' : game === 'num' ? r.q[2] : undefined, img: photo(r.q), name: game === 'map' ? r.q.name : game === 'face' ? r.q[0] : undefined,
+  r.reveal = { answer: ans, unit: game === 'map' ? 'km' : game === 'num' ? r.q[2] : undefined, img: photo(r.q, true), name: game === 'map' ? r.q.name : typed(game) ? ans : undefined,
     fact: game === 'face' ? extra.clue : mcq(game) ? r.q[3] : r.q.fact, options: extra.options, right: extra.right, picks: extra.picks,
     results: ids.map(id => ({ id, name: r.players[id].name, points: pts[id], err: errs[id],
-      guess: game === 'face' ? r.answers[id].text : mcq(game) ? r.opts[r.answers[id].pick] : r.answers[id], ms: r.answers[id].ms,
-      exact: game === 'num' ? errs[id] === 0 : game === 'face' ? extra.exactIds.includes(id) : mcq(game) ? r.answers[id].pick === extra.right : false })).sort((a, b) => b.points - a.points) };
+      guess: typed(game) ? r.answers[id].text : mcq(game) ? r.opts[r.answers[id].pick] : r.answers[id], ms: r.answers[id].ms,
+      exact: game === 'num' ? errs[id] === 0 : typed(game) ? extra.exactIds.includes(id) : mcq(game) ? r.answers[id].pick === extra.right : false })).sort((a, b) => b.points - a.points) };
   r.phase = 'reveal'; send(r); r.timer = setTimeout(() => ask(r), cfg(r).reveal);
 }
 
@@ -162,7 +166,7 @@ const api = {
   answer(r, b) { if (r.phase !== 'question' || r.players[b.id]?.secret !== b.secret) throw 'not now';
     let g;
     if (mcq(r.game)) { const pick = +b.guess; if (!Number.isInteger(pick) || pick < 0 || pick >= r.opts.length) throw 'bad guess'; g = { pick, ms: Date.now() - r.askedAt }; }
-    else if (r.game === 'face') { const text = String(b.guess ?? '').trim().slice(0, 60); if (!norm(text)) throw 'bad guess'; g = { text }; }
+    else if (typed(r.game)) { const text = String(b.guess ?? '').trim().slice(0, 60); if (!norm(text)) throw 'bad guess'; g = { text }; }
     else {
       g = r.game === 'map' ? { lat: +b.guess?.lat, lng: +b.guess?.lng } : +b.guess;
       if (r.mode === 'circle') g.radius = Math.min(MAX_R, Math.max(MIN_R, +b.guess?.radius));
@@ -219,4 +223,4 @@ const adminLogout = t => sessions.delete(t);
 // heartbeat: keeps idle streams open through proxies, and lets devices notice a dead stream and reconnect
 const ping = () => Object.values(rooms).forEach(r => r.clients.forEach(c => c.write(`event: ping\ndata: ${Date.now()}\n\n`)));
 
-module.exports = { claimUser, userOf, useUsers, logResults, myStats, stats, useLog, adminLogin, adminOk, adminLogout, sha256, api, live, quizPoints, spellPoints, slug, call, getRoom, snapshot, ping, useSeen, km, rankPoints, circlePoints, deal, markSeen, ROUNDS };
+module.exports = { photo, claimUser, userOf, useUsers, logResults, myStats, stats, useLog, adminLogin, adminOk, adminLogout, sha256, api, live, quizPoints, spellPoints, slug, call, getRoom, snapshot, ping, useSeen, km, rankPoints, circlePoints, deal, markSeen, ROUNDS };

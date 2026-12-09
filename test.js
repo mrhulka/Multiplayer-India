@@ -50,6 +50,19 @@ const U = (n, device = n) => { T.set(n.toLowerCase(), { key: n.toLowerCase(), na
   assert.strictEqual(r.phase, 'brief'); call('go', { room: code, token }); assert.strictEqual(r.phase, 'question'); assert.strictEqual(r.mode, 'pin');
   call('lobby', { room: code, token }); }
 
+// Brand Baaja: every logo has its picture(s) and a unique name; phones get blanks, never the name; typing the name scores like Pehchaan Kaun
+{ const g = require('./game'), names = new Set();
+  for (const q of Q.logo) { assert(!names.has(q.name.toLowerCase()), 'repeat brand: ' + q.name); names.add(q.name.toLowerCase());
+    for (const full of q.full ? [false, true] : [false]) assert(fs.existsSync(__dirname + g.photo(q, full)), 'missing picture for ' + q.name); }
+  const { code, token } = g.call('room', { play: 'tv', ...U('LH') }), a = g.call('join', { room: code, ...U('LA') }), b = g.call('join', { room: code, ...U('LB') });
+  const r = getRoom(code); let snap; r.clients.add({ write: d => { if (d.startsWith('data:')) snap = JSON.parse(d.slice(5)); } }); for (const p of [a, b]) r.clients.add({ pid: p.id, write() {} }); // both phones connected
+  g.call('start', { room: code, token, game: 'logo' }); const name = r.q.name, letters = name.replace(/[^\p{L}\p{N}]/gu, '').length;
+  assert.strictEqual(snap.blanks.split('_').length - 1, letters); assert(!JSON.stringify(snap).toLowerCase().includes(name.toLowerCase().replace(/[^a-z0-9]+/g, '')), 'the name leaks before the reveal');
+  g.call('answer', { room: code, id: a.id, secret: a.secret, guess: name.toUpperCase() }); g.call('answer', { room: code, id: b.id, secret: b.secret, guess: 'qqqq' });
+  assert.strictEqual(snap.phase, 'reveal'); assert.strictEqual(snap.reveal.name, name);
+  assert.deepStrictEqual(snap.reveal.results.map(x => [x.name, x.points, x.exact]), [['LA', 1000, true], ['LB', 0, false]]);
+  g.call('end', { room: code, token }); }
+
 // finishing a game logs who played and who won (ties at the top all win); a player's totals add up
 { const g = require('./game'), seen = []; g.useLog(e => seen.push(e));
   g.logResults({ code: 'X', game: 'num', players: { a: { name: 'A', device: 'a', score: 500 }, b: { name: 'B', device: 'b', score: 100 }, c: { name: 'C', device: 'c', score: 500 } } });

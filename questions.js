@@ -978,6 +978,7 @@ exports.dahi.push(...require('./questions-dahi-fun'));
 
 // Kaun Banega QuizPati: general-knowledge quiz, four options
 exports.kbq = require('./questions-kbq');
+exports.logo = require('./questions-logo'); // Brand Baaja
 
 // daily additions: new questions every day, skipping anything already in a bank
 const daily = require('./questions-daily');
