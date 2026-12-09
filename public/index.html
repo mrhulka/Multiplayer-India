@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#ECE5D8">
 <title>Lock It · game night with your friends, wherever they are</title>
 <meta name="description" content="Multiplayer game night with your friends, wherever they are. Same room or different cities, everyone plays on their phone. No app needed.">
-<meta property="og:title" content="Lock It · game night with your friends, wherever they are"><meta property="og:description" content="Six desi party games: AtaaPataa, Andaaza Apna Apna, Pehchaan Kaun, Dimaag Ka Dahi, Kaun Banega QuizPati and Brand Baaja. Play on your phones, no app needed.">
+<meta property="og:title" content="Lock It · game night with your friends, wherever they are"><meta property="og:description" content="Seven desi party games: AtaaPataa, Andaaza Apna Apna, Pehchaan Kaun, Dimaag Ka Dahi, Kaun Banega QuizPati, Brand Baaja and Shabdkhoj. Play on your phones, no app needed.">
 <meta property="og:image" content="https://inmyopinion.in/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@500;600;700&display=swap" media="print" onload="this.media='all'"><!-- fonts load in the background: the page never waits for Google -->
@@ -27,7 +27,7 @@ const ico = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const LOGO = '<img class="logo-img" src="/logo.png" alt="Lock It" width="470" height="200">';
 // one flat sticker per game
 // game banners (one illustrated tile per game)
-const GLYPH = Object.fromEntries(['map', 'num', 'face', 'dahi', 'kbq', 'logo'].map(g => [g, `<img class="art" src="/games/${g}.webp" alt="" width="600" height="403" decoding="async">`]));
+const GLYPH = Object.fromEntries(['map', 'num', 'face', 'dahi', 'kbq', 'logo', 'word'].map(g => [g, `<img class="art" src="/games/${g}.webp" alt="" width="600" height="403" decoding="async">`]));
 const ARROW = '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 const CHECK = ico('<path d="M5 12.5l4.5 4.5L19 7.5"/>');
 const GAMES = { map: { name: 'AtaaPataa', blurb: 'Where exactly is Majuli? Drop a pin on India. Closest pin wins, and some rounds you bet on a circle.' },
@@ -35,7 +35,8 @@ const GAMES = { map: { name: 'AtaaPataa', blurb: 'Where exactly is Majuli? Drop 
                 face: { name: 'Pehchaan Kaun', blurb: 'A dialogue, a song or a role. Type the star’s name. Spell Akshaye with the extra e for full marks.' },
                 dahi: { name: 'Dimaag Ka Dahi', blurb: 'Riddles that sound easy and aren’t. Mama’s sister’s son is your… ? Four options, three traps.' },
                 kbq: { name: 'Kaun Banega QuizPati', blurb: 'Proper GK, no lifelines. Four options, one answer. The quickest right answer scores most.' },
-                logo: { name: 'Brand Baaja', blurb: 'Spot the logo, spell the brand. We’ve wiped the name off, but the boxes tell you how many letters.' } };
+                logo: { name: 'Brand Baaja', blurb: 'Spot the logo, spell the brand. We’ve wiped the name off, but the boxes tell you how many letters.' },
+                word: { name: 'Shabdkhoj', blurb: 'A jumble of letters and a ticking clock. Make as many words as you can; longer words score more. Solo or in teams.' } };
 const mcq = g => g === 'dahi' || g === 'kbq'; // four-option rounds
 const typed = g => g === 'face' || g === 'logo'; // spelled answers
 // Brand Baaja: one box per letter ("_" in the pattern), words wrap together, & ' - shown as they are
@@ -75,7 +76,7 @@ const DOODLES = `<i class="confetti-dots"></i>
   <span class="doodle d4"><svg viewBox="0 0 46 46"><path d="M10 34c-4-14 6-28 20-24s14 22 2 24-12-12-2-12"/></svg></span>`;
 const STICKERS = `<div class="stickers" aria-hidden="true">${DOODLES}${['map', 'num', 'face', 'dahi'].map(g => `<div class="stk g-${g}">${GLYPH[g]}</div>`).join('')}<span class="tag t1">${CHECK}Locked in!</span><span class="tag t2">+1000</span></div>`;
 const heroCopy = (inner, who) => `<section class="hero"><div class="stack hero-copy rise">${who ? `<span class="greet">Hey, ${esc(who)}!</span>
-  <h1 class="display-xl">Who’s<br>in?</h1>` : `<span class="eyebrow">6 games · zero downloads · plenty of shouting</span>
+  <h1 class="display-xl">Who’s<br>in?</h1>` : `<span class="eyebrow">7 games · zero downloads · plenty of shouting</span>
   <h1 class="display-xl">Phones out.<br>Game on.</h1>`}<p class="lede">Guess the year, find the city, name the star. Everyone answers on their own phone, and the closest guess takes the points.</p>${inner}</div>${STICKERS}</section>`;
 function nameScreen() {
   document.body.className = 'web';
@@ -184,14 +185,14 @@ const mine = () => S.players.find(p => p.id === me.id);
 const LB = (col = '') => `<div class="lb ${col}" id="lb" aria-label="Leaderboard"></div>`;
 function syncBoard() {
   const el = $('#lb'); if (!el || !S) return;
-  el.innerHTML = [...S.players].sort((a, b) => b.score - a.score).map((p, i) => `<span class="lbi${p.id === me.id ? ' me' : ''}${S.phase === 'question' && p.answered ? ' done' : ''}"><b>${i + 1}</b><span>${esc(p.name)}</span><em>${fmt(p.score)}</em></span>`).join('');
+  el.innerHTML = [...S.players].sort((a, b) => b.score - a.score).map((p, i) => `<span class="lbi${p.id === me.id ? ' me' : ''}${S.phase === 'question' && p.answered ? ' done' : ''}"><b>${i + 1}</b><span>${esc(p.name)}${p.team ? ` <small>${esc(p.team)}</small>` : ''}</span><em>${fmt(p.score)}</em></span>`).join('');
 }
 const lobbyBtn = () => isHost() ? '<button class="small ghost corner" id="lobby">Back to lobby</button>' : '';
 const endBtn = () => '<button class="small ghost" id="end">End game</button>';
 const lobbyInline = () => isHost() ? '<button class="small ghost" id="lobby">Back to lobby</button>' : '';
 const gname = s => `<span class="gname g-${s.game}"><span class="mini">${GLYPH[s.game]}</span>${GAMES[s.game].name}</span>`;
 const gameCards = () => `<div class="games">${Object.entries(GAMES).map(([g, x], i) => `<div class="game g-${g} rise" style="--d:${.1 + i * .06}s"><div class="game-head"><h2>${x.name}</h2><span class="glyph">${GLYPH[g]}</span></div><p class="blurb">${x.blurb}</p>
-  <div class="go-row"><button class="go" data-game="${g}" ${S.players.length > 1 ? '' : 'disabled'}>Start</button><label class="rounds"><select data-rounds="${g}" aria-label="Rounds for ${x.name}">${ROUND_OPTS.map(n => `<option value="${n}"${n === savedRounds(g) ? ' selected' : ''}>${n} rounds</option>`).join('')}</select></label></div></div>`).join('')}</div>`;
+  <div class="go-row"><button class="go" data-game="${g}" ${S.players.length > 1 ? '' : 'disabled'}>Start</button><label class="rounds"><select data-rounds="${g}" aria-label="Rounds for ${x.name}">${ROUND_OPTS.map(n => `<option value="${n}"${n === savedRounds(g) ? ' selected' : ''}>${n} rounds</option>`).join('')}</select></label>${g === 'word' ? '<label class="rounds"><select data-teams aria-label="Solo or teams"><option value="">Solo</option><option value="1">Teams of 2</option></select></label>' : ''}</div></div>`).join('')}</div>`;
 const pills = (cls = '') => `<div class="chips ${cls}" id="pills"></div>`;
 // share to any platform: links for the big ones, the phone's own share sheet for everything else, and copy
 function shareBar(url, text) {
@@ -213,7 +214,8 @@ function draw(s) {
   $('#lobby') && ($('#lobby').onclick = () => post('lobby', { room: me.room, token: me.token }));
   $('#end') && ($('#end').onclick = endGame);
   document.querySelectorAll('[data-game]').forEach(b => b.onclick = () => { const g = b.dataset.game, rounds = +$(`[data-rounds="${g}"]`).value;
-    try { localStorage['dpg-rounds-' + g] = rounds; } catch {} post('start', { room: me.room, token: me.token, game: g, rounds }); });
+    try { localStorage['dpg-rounds-' + g] = rounds; } catch {}
+    post('start', { room: me.room, token: me.token, game: g, rounds, teams: g === 'word' && !!$('[data-teams]')?.value }).then(r => r.error && toast(r.error === 'need 4 players for teams' ? 'Teams need at least 4 players. Play solo, or get two more friends in.' : 'Couldn’t start the game. Try again.')); });
   countUp();
 }
 
@@ -259,10 +261,11 @@ function timer(s) {
 }
 const anim = s => `animation-duration:${s.secs}s;animation-delay:${-(s.secs - left(s))}s`;
 const dots = s => `<div class="dots" aria-label="Round ${s.round} of ${s.total}">${Array.from({ length: s.total }, (_, i) => `<i class="${i < s.round - 1 ? 'past' : i === s.round - 1 ? 'now' : ''}"></i>`).join('')}</div>`;
-const howTo = s => mcq(s.game) ? 'Pick one · faster right answers score more' : s.game === 'face' ? 'Type the name · exact spelling scores most' : s.game === 'logo' ? 'Type the brand · one box per letter' : s.game === 'num' ? 'Type your best guess' : s.mode === 'circle' ? 'Circle round · smaller circle, more points' : 'Pin round · closest wins';
+const howTo = s => mcq(s.game) ? 'Pick one · faster right answers score more' : s.game === 'face' ? 'Type the name · exact spelling scores most' : s.game === 'logo' ? 'Type the brand · one box per letter' : s.game === 'word' ? 'Make words · longer ones score more' : s.game === 'num' ? 'Type your best guess' : s.mode === 'circle' ? 'Circle round · smaller circle, more points' : 'Pin round · closest wins';
 const optTiles = s => `<div class="opts">${s.options.map((o, i) => `<div class="opt o${i}"><b>${LETTERS[i]}</b><span>${esc(o)}</span></div>`).join('')}</div>`;
 function promptBlock(s) {
   if (mcq(s.game)) return `<div class="card prompt clue panel g-${s.game} rise"><span class="label">${GAMES[s.game].name}</span><h2>${esc(s.prompt)}</h2></div>`;
+  if (s.game === 'word') return `<div class="card prompt panel g-word wordq rise"><span class="label">${esc(s.prompt)}</span><div class="rack">${s.letters.map(c => `<b>${esc(c)}</b>`).join('')}</div>${isTv() ? '<p class="muted">3+ letters a word. Use every letter for a +300 bonus.</p>' : ''}</div>`;
   if (s.game === 'logo') return `<div class="card prompt panel g-logo logoq rise"><span class="label">Whose logo is this?</span><img src="${esc(s.img)}" alt="Logo with the name wiped off">${isTv() ? boxes(s.blanks) : ''}</div>`;
   if (s.game === 'face') return `<div class="card prompt clue panel g-face rise"><span class="label">Who’s this?</span><h2>${esc(s.prompt)}</h2></div>`;
   if (s.game === 'num') return `<div class="card prompt panel g-num rise"><span class="label">Type a number on your phone</span><h2>${esc(s.prompt)}${s.unit ? ` <span class="label">(${esc(s.unit)})</span>` : ''}</h2></div>`;
@@ -275,13 +278,13 @@ const photoFallback = s => { const im = $('.photo img'); if (im) im.onerror = ()
 function question(s) {
   if (isTv()) {
     html(`<div class="topbar g-${s.game} rise">${gname(s)}${dots(s)}<span class="pill">${howTo(s)}</span><span class="clock"><b id="t"></b><small>sec</small></span>${lobbyInline()}</div><div class="drain"><i style="${anim(s)}"></i></div>
-      <div class="ask">${mcq(s.game) ? `<div class="stack">${promptBlock(s)}${optTiles(s)}</div>` : promptBlock(s)}<aside class="card stack rise" style="--d:.1s"><div class="row"><h2>Leaderboard</h2><span class="muted"><span id="count"></span> locked</span></div>${LB('col')}<p class="muted">The answer shows the moment everyone locks in.</p></aside></div>`);
+      <div class="ask">${mcq(s.game) ? `<div class="stack">${promptBlock(s)}${optTiles(s)}</div>` : promptBlock(s)}<aside class="card stack rise" style="--d:.1s"><div class="row"><h2>Leaderboard</h2><span class="muted"><span id="count"></span> ${s.game === 'word' ? 'scoring' : 'locked'}</span></div>${LB('col')}<p class="muted">${s.game === 'word' ? 'Keep the words coming. The round ends when the clock hits zero.' : 'The answer shows the moment everyone locks in.'}</p></aside></div>`);
     photoFallback(s); return timer(s);
   }
-  if (mine()?.answered) return lockedView(); // already answered this round (refreshed / reconnected)
+  if (mine()?.answered && s.game !== 'word') return lockedView(); // Shabdkhoj: keep adding words until the buzzer // already answered this round (refreshed / reconnected)
   // phone: online players also need the prompt, same-room players look at the host screen
-  const ask = online() ? promptBlock(s) : `<h1 class="rise" style="font-size:28px">${mcq(s.game) ? 'Read the question on the host screen' : s.game === 'face' ? 'Who’s this? The clue’s on the big screen' : s.game === 'logo' ? 'Whose logo? Eyes on the big screen' : s.game === 'num' ? esc(s.prompt) : s.photoOnly ? 'Where’s the place on the host screen?' : `Where is ${esc(s.prompt)}?`}</h1>`;
-  const short = mcq(s.game) ? GAMES[s.game].name : s.game === 'face' ? 'Pehchaan Kaun' : s.game === 'logo' ? 'Brand Baaja' : s.game === 'num' ? 'Andaaza' : s.mode === 'circle' ? 'Circle round' : 'Pin round';
+  const ask = online() || s.game === 'word' ? promptBlock(s) : `<h1 class="rise" style="font-size:28px">${mcq(s.game) ? 'Read the question on the host screen' : s.game === 'face' ? 'Who’s this? The clue’s on the big screen' : s.game === 'logo' ? 'Whose logo? Eyes on the big screen' : s.game === 'num' ? esc(s.prompt) : s.photoOnly ? 'Where’s the place on the host screen?' : `Where is ${esc(s.prompt)}?`}</h1>`;
+  const short = mcq(s.game) ? GAMES[s.game].name : s.game === 'face' ? 'Pehchaan Kaun' : s.game === 'logo' ? 'Brand Baaja' : s.game === 'word' ? 'Shabdkhoj' : s.game === 'num' ? 'Andaaza' : s.mode === 'circle' ? 'Circle round' : 'Pin round';
   const top = `${LB()}<div class="qbar"><span class="label">Round ${s.round}/${s.total} · ${short}</span><span style="display:flex;gap:8px;align-items:center;flex-shrink:0">${isHost() ? '<button class="small ghost" id="lobby">Lobby</button>' : ''}<b id="t" class="secs" aria-label="seconds left"></b></span></div><div class="drain"><i style="${anim(s)}"></i></div>${ask}`;
   if (mcq(s.game)) {
     html(`${top}<div class="opts pick">${s.options.map((o, i) => `<button class="opt o${i}" data-pick="${i}"><b>${LETTERS[i]}</b><span>${esc(o)}</span></button>`).join('')}</div>`);
@@ -290,6 +293,19 @@ function question(s) {
     html(`${top}<form id="f" class="stack rise" style="--d:.1s"><input id="g" type="text" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="words" enterkeyhint="send" maxlength="60" placeholder="Who is it?" aria-label="Celebrity name" required><button>Lock it in</button></form>`);
     if (!coarse()) $('#g').focus();
     $('#f').onsubmit = e => { e.preventDefault(); guess = $('#g').value.trim(); if (guess) submit(); };
+  } else if (s.game === 'word') { // tap tiles or type; each word is checked as soon as you add it
+    html(`${top}<form id="f" class="wordin rise" style="--d:.1s"><input id="g" type="text" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="characters" enterkeyhint="send" maxlength="12" placeholder="Type a word" aria-label="Your word"><button>Add</button></form>
+      <div class="row"><button class="small ghost" id="mix" type="button">Shuffle</button><button class="small ghost" id="clr" type="button">Clear</button><span class="muted" id="tally">0 words · 0 pts</span></div><div class="found" id="found"></div>`);
+    const g = $('#g'), found = [];
+    document.querySelectorAll('.rack b').forEach(t => t.onclick = () => { g.value += t.textContent; g.focus(); });
+    $('#mix').onclick = () => { const k = $('.rack'); [...k.children].sort(() => Math.random() - .5).forEach(t => k.append(t)); };
+    $('#clr').onclick = () => { g.value = ''; g.focus(); };
+    $('#f').onsubmit = async e => { e.preventDefault(); const w = g.value.trim(); if (!w) return; g.value = '';
+      const r = await post('answer', { room: me.room, id: me.id, secret: me.secret, guess: w }, 2);
+      if (r.error) return toast({ 'not a word': `“${w}” isn’t in our dictionary`, letters: 'Those letters aren’t all in the jumble', 'too short': 'Words need 3 letters or more', already: 'You’ve got that one already', 'team has it': 'Your teammate beat you to it', 'not now': 'Time’s up for this round' }[r.error] || 'That didn’t go through. Try again.');
+      found.unshift(r); buzz(15); $('#tally').textContent = `${found.length} word${found.length > 1 ? 's' : ''} · ${fmt(found.reduce((t, x) => t + x.points, 0))} pts`;
+      $('#found').innerHTML = found.map(x => `<span class="${x.points >= 500 ? 'big' : ''}">${esc(x.word)} <b>+${x.points}</b></span>`).join(''); };
+    if (!coarse()) g.focus();
   } else if (s.game === 'logo') { // letter boxes fill left to right as you type; a see-through input over them brings up the keyboard
     html(`${top}<form id="f" class="stack rise" style="--d:.1s"><label class="typing">${boxes(s.blanks)}<input id="g" type="text" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="characters" enterkeyhint="send" aria-label="Brand name, ${s.blanks.replace(/[^_]/g, '').length} letters"></label><button>Lock it in</button></form>`);
     const slots = [...document.querySelectorAll('#f .blanks i')], g = $('#g');
@@ -340,27 +356,28 @@ function lockedView() {
 }
 
 function reveal(s) {
-  const r = s.reveal, map = s.game === 'map', face = typed(s.game), logo = s.game === 'logo', dahi = mcq(s.game), you = r.results.find(x => x.id === me.id);
+  const r = s.reveal, map = s.game === 'map', word = s.game === 'word', face = typed(s.game), logo = s.game === 'logo', dahi = mcq(s.game), you = r.results.find(x => x.id === me.id);
   // host screen keeps pace with the phones: everything is in place within about half a second
   const head = dahi ? `<h2 class="rise" style="font-size:clamp(24px,2vw + 12px,40px);line-height:1.1">${esc(s.prompt)}</h2>`
+    : word ? `<p class="muted center rise">Longest word</p><h1 class="big slam center">${esc(r.name.toUpperCase())}</h1>`
     : logo ? `<div class="logoshow rise"><img src="${esc(r.img)}" alt="" onerror="this.remove()"></div><h1 class="big slam center">${esc(r.name)}</h1>`
     : face ? `<p class="muted center rise">It was…</p><h1 class="big slam">${esc(r.name)}</h1>`
     : map ? `<h1 class="big slam">${esc(r.name)}</h1>` : `<p class="muted center rise">${esc(s.prompt)}</p><div class="answer slam">${fmt(r.answer)}${r.unit ? `<small> ${esc(r.unit)}</small>` : ''}</div>`;
-  const fact = r.fact ? `<div class="fact rise" style="--d:.2s">${r.img && !face ? `<img src="${esc(r.img)}" alt="" onerror="this.remove()">` : ''}<p><span class="label">${s.game === 'face' ? 'The clue' : s.game === 'dahi' ? 'Here’s the trick' : 'Did you know?'}</span><br>${esc(r.fact)}</p></div>` : '';
-  const detail = x => dahi ? (x.exact ? `right in ${(x.ms / 1000).toFixed(1)}s` : `picked “${x.guess}”`) : face ? (x.exact ? 'spelled perfectly' : `typed “${x.guess}”`) : map ? `${fmt(x.err)} km off${x.guess.radius ? ` · ${Math.round(x.guess.radius)} km circle` : ''}` : x.exact ? 'bang on! +200' : `off by ${fmt(x.err)}`;
-  const cards = r.results.length ? `<div class="results">${r.results.map((x, i) => `<div class="res rise ${i === 0 && x.points ? 'best' : ''}" style="--d:${.25 + i * .05}s"><b>${esc(x.name)}</b><span class="pts" data-count="${x.points}" data-prefix="+">+0</span><small>${esc(detail(x))}</small></div>`).join('')}</div>` : '<p class="card center muted">Nobody answered!</p>';
+  const fact = word ? (r.missed?.length ? `<div class="fact rise" style="--d:.2s"><p><span class="label">Also hiding in there</span><br>${esc(r.missed.join(', '))}</p></div>` : '') : r.fact ? `<div class="fact rise" style="--d:.2s">${r.img && !face ? `<img src="${esc(r.img)}" alt="" onerror="this.remove()">` : ''}<p><span class="label">${s.game === 'face' ? 'The clue' : s.game === 'dahi' ? 'Here’s the trick' : 'Did you know?'}</span><br>${esc(r.fact)}</p></div>` : '';
+  const detail = x => word ? `${x.guess.length} word${x.guess.length === 1 ? '' : 's'}${x.guess.length ? ': ' + x.guess.join(', ') : ' (team points)'}` : dahi ? (x.exact ? `right in ${(x.ms / 1000).toFixed(1)}s` : `picked “${x.guess}”`) : face ? (x.exact ? 'spelled perfectly' : `typed “${x.guess}”`) : map ? `${fmt(x.err)} km off${x.guess.radius ? ` · ${Math.round(x.guess.radius)} km circle` : ''}` : x.exact ? 'bang on! +200' : `off by ${fmt(x.err)}`;
+  const cards = r.results.length ? `<div class="results">${r.results.map((x, i) => `<div class="res rise ${i === 0 && x.points ? 'best' : ''}" style="--d:${.25 + i * .05}s"><b>${esc(x.name + (x.team ? ' · ' + x.team : ''))}</b><span class="pts" data-count="${x.points}" data-prefix="+">+0</span><small>${esc(detail(x))}</small></div>`).join('')}</div>` : '<p class="card center muted">Nobody answered!</p>';
   const board = dahi ? `<div class="opts">${r.options.map((o, i) => `<div class="opt o${i} ${i === r.right ? 'right' : 'wrong'} rise" style="--d:${.05 + i * .04}s"><b>${i === r.right ? '✓' : LETTERS[i]}</b><span>${esc(o)}<small>${esc(r.picks[i].join(', '))}</small></span></div>`).join('')}</div>` : '';
-  const middle = map ? '<div id="m" class="map rise"></div>' : face ? '' : dahi ? board : scale(r), full = `${head}${middle}${fact}${cards}`;
+  const middle = map ? '<div id="m" class="map rise"></div>' : face || word ? '' : dahi ? board : scale(r), full = `${head}${middle}${fact}${cards}`;
   const bar = `<div class="topbar g-${s.game} rise">${gname(s)}<span class="muted">Round ${s.round} of ${s.total}</span><span class="clock"><small>Next question in a few seconds</small></span>${lobbyInline()}</div>`;
   if (isTv()) html(`${bar}<div class="split"><div class="card stack stage">${head}${middle}${fact}</div><aside class="stack scoreboard"><h2>This round</h2>${cards}<h2>Leaderboard</h2>${LB('col')}</aside></div>`);
   else {
     const p = you?.points ?? 0, tot = mine()?.score ?? 0;
     const rank = [...S.players].sort((a, b) => b.score - a.score).findIndex(x => x.id === me.id) + 1;
     html(`${LB()}${lobbyBtn()}<div class="result-panel g-${s.game}">
-      <span class="label rise">${!you ? 'Too slow!' : dahi ? (you.exact ? (s.game === 'kbq' ? 'Spot on!' : 'Brain still intact!') : (s.game === 'kbq' ? 'Oops, wrong one!' : 'Brain = curd!')) : face ? (you.exact ? 'Nailed it! Perfect spelling' : p ? 'So close! Check the spelling' : 'Nope, not this one') : you.exact ? 'Bang on!' : map && you.guess.radius ? (p ? 'Inside your circle!' : 'Missed your circle') : `${detail(you)}`}</span>
+      <span class="label rise">${!you ? (word ? 'No words this round' : 'Too slow!') : word ? (p >= 1000 ? 'Word machine!' : 'Nice haul!') : dahi ? (you.exact ? (s.game === 'kbq' ? 'Spot on!' : 'Brain still intact!') : (s.game === 'kbq' ? 'Oops, wrong one!' : 'Brain = curd!')) : face ? (you.exact ? 'Nailed it! Perfect spelling' : p ? 'So close! Check the spelling' : 'Nope, not this one') : you.exact ? 'Bang on!' : map && you.guess.radius ? (p ? 'Inside your circle!' : 'Missed your circle') : `${detail(you)}`}</span>
       <div class="points slam ${p ? '' : 'zero'}" style="--d:.15s" data-count="${p}" data-prefix="+">+0</div>
       <div class="row rise" style="--d:.35s;justify-content:center"><span class="pill">Total ${fmt(tot)}</span><span class="pill rank">#${rank} of ${S.players.length}</span></div>
-      <p class="ans rise" style="--d:.2s">Answer: <b>${esc(map || face ? r.name : dahi ? r.answer : fmt(r.answer) + (r.unit ? ' ' + r.unit : ''))}</b></p></div>
+      <p class="ans rise" style="--d:.2s">${word ? 'Longest word' : 'Answer'}: <b>${esc(word ? r.name.toUpperCase() : map || face ? r.name : dahi ? r.answer : fmt(r.answer) + (r.unit ? ' ' + r.unit : ''))}</b></p></div>
 
       ${online() ? full : dahi ? board + fact : fact}`);
     if (you?.exact || (p && you === r.results[0])) confetti();

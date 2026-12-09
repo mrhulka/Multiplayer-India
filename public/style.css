@@ -1,7 +1,7 @@
 /* Lock It · Quiz Club: warm sand, condensed headlines, black pills, one earthy flat colour per game, paper-collage art. */
 :root {
   --bg: #ECE5D8; --surface: #FAF6EF; --line: #E2D9CA; --line2: #D6CBB8; --ink: #121212; --muted: #5F584D; --on-ink: #FAF6EF;
-  --map: #C9452E; --num: #4F62A0; --face: #F0B43C; --dahi: #3A7457; --kbq: #7C5FD0; --logo: #1E8C93; /* tomato · slate · mustard · forest · violet · teal */
+  --map: #C9452E; --num: #4F62A0; --face: #F0B43C; --dahi: #3A7457; --kbq: #7C5FD0; --logo: #1E8C93; --word: #C2477A; /* tomato · slate · mustard · forest · violet · teal · raspberry */
   --accent: #C2410C; --good: #2F7A12; --bad: #C2263B;
   --ease: cubic-bezier(.2, .8, .2, 1); --spring: cubic-bezier(.34, 1.5, .64, 1);
   --r: clamp(20px, 2vw, 28px); --pad: clamp(16px, 2vw, 26px);
@@ -28,7 +28,7 @@ body.phone #app { max-width: 560px; padding: max(16px, env(safe-area-inset-top))
 .stack { display: flex; flex-direction: column; gap: 14px; }
 .accent { color: var(--accent); }
 .h-sec { font-size: clamp(30px, 2vw + 14px, 44px); }
-.g-map { --g: var(--map); } .g-num { --g: var(--num); } .g-face { --g: var(--face); } .g-dahi { --g: var(--dahi); } .g-kbq { --g: var(--kbq); } .g-logo { --g: var(--logo); }
+.g-map { --g: var(--map); } .g-num { --g: var(--num); } .g-face { --g: var(--face); } .g-dahi { --g: var(--dahi); } .g-kbq { --g: var(--kbq); } .g-logo { --g: var(--logo); } .g-word { --g: var(--word); }
 [class*="g-"] { --on-g: #FFFFFF; } .g-face { --on-g: var(--ink); } /* text that sits on a game colour */
 
 button { touch-action: manipulation; font: 700 17px Inter, sans-serif; border: 0; border-radius: 16px; padding: 16px 24px; min-height: 52px; cursor: pointer; color: var(--on-ink); background: var(--ink);
@@ -519,3 +519,18 @@ body.phone .logoq img { width: min(64vw, 220px); }
 .blanks b { width: auto; color: inherit; }
 .typing { position: relative; display: block; cursor: text; }
 .typing input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; border: 0; padding: 0; color: transparent; caret-color: transparent; }
+/* Shabdkhoj: the letter rack, the word box and the words you've found */
+.wordq { align-items: center; text-align: center; }
+.rack { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.rack b { width: clamp(34px, 11vw, 52px); aspect-ratio: 1; display: grid; place-items: center; background: var(--surface); color: var(--ink); border: 3px solid var(--ink); border-radius: 12px; font: 800 clamp(20px, 6vw, 28px) Inter, sans-serif; box-shadow: 0 3px 0 var(--ink); cursor: pointer; user-select: none; }
+body.tv .rack b { width: clamp(56px, 6vw, 96px); font-size: clamp(32px, 3.2vw, 52px); border-width: 4px; box-shadow: 0 5px 0 var(--ink); }
+.rack b:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.wordin { display: flex; gap: 8px; }
+.wordin input { flex: 1; min-width: 0; text-transform: uppercase; letter-spacing: .08em; }
+.wordin button { flex: 0 0 auto; width: auto; padding-inline: 22px; }
+.found { display: flex; flex-wrap: wrap; gap: 6px; }
+.found span { background: var(--surface); border-radius: 999px; padding: 6px 12px; font: 600 15px Inter, sans-serif; text-transform: uppercase; }
+.found span b { color: var(--word); margin-left: 4px; }
+.found span.big { background: var(--word); color: #fff; } .found span.big b { color: #fff; }
+.lbi span small { font: 600 11px Inter, sans-serif; opacity: .65; margin-left: 4px; }
+.wordq p { color: inherit; opacity: .9; font-weight: 600; }

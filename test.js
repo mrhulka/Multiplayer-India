@@ -63,6 +63,24 @@ const U = (n, device = n) => { T.set(n.toLowerCase(), { key: n.toLowerCase(), na
   assert.deepStrictEqual(snap.reveal.results.map(x => [x.name, x.points, x.exact]), [['LA', 1000, true], ['LB', 0, false]]);
   g.call('end', { room: code, token }); }
 
+// Shabdkhoj: racks grow 4 → 12 letters; words must fit the rack and be real; teams share words and points
+{ const g = require('./game'); assert.deepStrictEqual(g.deal('word', 3).map(q => q[0].length), [4, 8, 12]);
+  const play = (names, teams) => { const { code, token } = g.call('room', { play: 'tv', ...U('W' + names[0]) }), ps = names.map(n => g.call('join', { room: code, ...U(n) }));
+    const r = getRoom(code); let snap; r.clients.add({ write: d => { if (d.startsWith('data:')) snap = JSON.parse(d.slice(5)); } });
+    if (teams && names.length < 4) return assert.throws(() => g.call('start', { room: code, token, game: 'word', teams }), /4 players/);
+    g.call('start', { room: code, token, game: 'word', rounds: 3, teams }); const word = r.q[0], say = (p, w) => g.call('answer', { room: code, id: p.id, secret: p.secret, guess: w });
+    assert.strictEqual(snap.letters.length, 4); assert.notStrictEqual(snap.letters.join('').toLowerCase(), word); assert(!JSON.stringify(snap).toLowerCase().includes(word), 'the word leaks');
+    assert.deepStrictEqual(say(ps[0], word.toUpperCase()), { word, points: 500 }, 'all 4 letters: 200 + 300');
+    assert.throws(() => say(ps[0], word), /already/); assert.throws(() => say(ps[0], 'zzzz'), /letters/); assert.throws(() => say(ps[0], 'ab'), /too short/);
+    return { r, ps, say, word, code, token, snap: () => snap }; };
+  play(['S1', 'S2', 'S3'], true); // teams need 4
+  const solo = play(['P1', 'P2']); solo.say(solo.ps[1], solo.word); g.reveal(solo.r); clearTimeout(solo.r.timer);
+  assert.deepStrictEqual(solo.snap().reveal.results.map(x => x.points), [500, 500]); assert.strictEqual(solo.snap().reveal.name, solo.word);
+  const t = play(['T1', 'T2', 'T3', 'T4'], true), team = p => t.r.players[p.id].team, mate = t.ps.find((p, i) => i && team(p) === team(t.ps[0])), other = t.ps.find(p => team(p) !== team(t.ps[0]));
+  assert.throws(() => t.say(mate, t.word), /team has it/); t.say(other, t.word); g.reveal(t.r); clearTimeout(t.r.timer);
+  const res = t.snap().reveal.results; assert.strictEqual(res.length, 4, 'every team member is scored'); assert(res.every(x => x.points === 500 && x.team));
+  assert.strictEqual(new Set(t.snap().players.map(p => p.team)).size, 2); }
+
 // finishing a game logs who played and who won (ties at the top all win); a player's totals add up
 { const g = require('./game'), seen = []; g.useLog(e => seen.push(e));
   g.logResults({ code: 'X', game: 'num', players: { a: { name: 'A', device: 'a', score: 500 }, b: { name: 'B', device: 'b', score: 100 }, c: { name: 'C', device: 'c', score: 500 } } });
