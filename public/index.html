@@ -133,7 +133,7 @@ async function create(play) {
 async function join(code) {
   const r = await post('join', { room: code, ...cred() });
   if (r.error === 'sign in') return nameScreen();
-  if (r.error) { const err = r.error === 'no room' ? `Couldn’t find room ${code}. Check the code?` : r.error === 'offline' ? 'No connection. Try again.' : r.error; return $('#err') ? $('#err').textContent = err : home(err); }
+  if (r.error) { const err = r.error === 'no room' ? `Couldn’t find room ${code}. Check the code?` : r.error === 'kicked' ? 'The host removed you from this room.' : r.error === 'offline' ? 'No connection. Try again.' : r.error; return $('#err') ? $('#err').textContent = err : home(err); }
   me = { ...fresh(), room: code, id: r.id, secret: r.secret }; save(); history.replaceState(null, '', '/?room=' + code); connect();
 }
 function connect(quiet) {
@@ -141,6 +141,7 @@ function connect(quiet) {
   lastSeen = Date.now();
   es.onmessage = e => { lastSeen = Date.now(); render(JSON.parse(e.data)); };
   es.addEventListener('ping', () => lastSeen = Date.now());
+  es.addEventListener('kicked', () => leave('The host removed you from the room.'));
   es.addEventListener('end', () => leave(isHost() ? '' : 'The host ended the game. Your turn to host?'));
   es.onerror = () => { if (es.readyState === 2) { const was = S; me = fresh(); save(); es = null; history.replaceState(null, '', '/'); home(quiet && !was ? '' : 'That room has closed. Start a fresh one?'); } };
 }
@@ -176,17 +177,22 @@ function syncChips(el, players, showDone) {
   const have = new Map([...el.children].map(c => [c.dataset.id, c]));
   for (const p of players) {
     let c = have.get(p.id);
-    if (!c) { c = Object.assign(document.createElement('span'), { className: 'chip', textContent: p.name }); c.dataset.id = p.id; c.dataset.i = (p.name[0] || '?').toUpperCase(); el.append(c); }
+    if (!c) { c = Object.assign(document.createElement('span'), { className: 'chip', textContent: p.name }); c.dataset.id = p.id; c.dataset.i = (p.name[0] || '?').toUpperCase(); if (isHost() && p.id !== me.id) c.append(kickBtn(p)); el.append(c); }
     have.delete(p.id); c.classList.toggle('done', showDone && p.answered); c.classList.toggle('wait', showDone && !p.answered);
   }
   have.forEach(c => c.remove());
 }
+// host only: × on a player's chip or leaderboard row removes them from the room
+function kickBtn(p) { const b = document.createElement('button'); b.className = 'kick'; b.dataset.kick = p.id; b.dataset.name = p.name; b.setAttribute('aria-label', `Remove ${p.name}`); b.textContent = '×'; return b; }
+document.addEventListener('click', async e => { const b = e.target.closest('[data-kick]'); if (!b) return;
+  if (!confirm(`Remove ${b.dataset.name} from the room? They won’t be able to rejoin.`)) return;
+  const r = await post('kick', { room: me.room, token: me.token, pid: b.dataset.kick }); if (r.error && r.error !== 'no player') toast('Couldn’t remove them. Try again.'); });
 const mine = () => S.players.find(p => p.id === me.id);
 // live leaderboard: ranked by score; during a question it also marks who has locked in. Refreshed on every update.
 const LB = (col = '') => `<div class="lb ${col}" id="lb" aria-label="Leaderboard"></div>`;
 function syncBoard() {
   const el = $('#lb'); if (!el || !S) return;
-  el.innerHTML = [...S.players].sort((a, b) => b.score - a.score).map((p, i) => `<span class="lbi${p.id === me.id ? ' me' : ''}${S.phase === 'question' && p.answered ? ' done' : ''}"><b>${i + 1}</b><span>${esc(p.name)}${p.team ? ` <small>${esc(p.team)}</small>` : ''}</span><em>${fmt(p.score)}</em></span>`).join('');
+  el.innerHTML = [...S.players].sort((a, b) => b.score - a.score).map((p, i) => `<span class="lbi${p.id === me.id ? ' me' : ''}${S.phase === 'question' && p.answered ? ' done' : ''}"><b>${i + 1}</b><span>${esc(p.name)}${p.team ? ` <small>${esc(p.team)}</small>` : ''}</span><em>${fmt(p.score)}</em>${isHost() && p.id !== me.id ? kickBtn(p).outerHTML : ''}</span>`).join('');
 }
 const lobbyBtn = () => isHost() ? '<button class="small ghost corner" id="lobby">Back to lobby</button>' : '';
 const endBtn = () => '<button class="small ghost" id="end">End game</button>';

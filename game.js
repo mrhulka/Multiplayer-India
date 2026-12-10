@@ -191,6 +191,7 @@ const api = {
   hit(_, b) { if (b.device) log('visit', b); return {}; },
   // usernames are unique, so joining again with the same username always puts you back in your own seat
   join(r, b) { const name = userOf(b), device = String(b.device || '').slice(0, 64); if (!name) throw 'sign in';
+    if (r.banned?.has(ukey(name))) throw 'kicked';
     const seat = Object.entries(r.players).find(([, p]) => ukey(p.name) === ukey(name));
     if (seat) { const [id, p] = seat; p.device = device || p.device; send(r); return { id, secret: p.secret }; }
     const id = crypto.randomUUID(), secret = crypto.randomUUID(); r.players[id] = { name, score: 0, secret, device }; log('join', { ...b, name }, { room: r.code, user: name }); send(r); return { id, secret }; },
@@ -204,6 +205,11 @@ const api = {
     for (const p of Object.values(r.players)) p.score = 0;
     if (r.game === 'map') { clearTimeout(r.timer); Object.assign(r, { phase: 'brief', q: null, reveal: null, endsAt: Date.now() + BRIEF }); send(r); r.timer = setTimeout(() => ask(r), BRIEF); } else ask(r);
     record({ t: Date.now(), kind: 'game', device: r.hostDevice || '', name: r.host, room: r.code, game: r.game, n: Object.keys(r.players).length }); return {}; },
+  // host removes a player: their screens are told, and that username can't rejoin this room
+  kick(r, b) { host(r, b); const p = r.players[b.pid]; if (!p) throw 'no player'; if (r.play === 'online' && ukey(p.name) === ukey(r.host)) throw 'not yourself';
+    (r.banned ||= new Set()).add(ukey(p.name)); delete r.players[b.pid]; delete r.answers[b.pid];
+    r.clients.forEach(c => { if (c.pid === b.pid) { c.write('event: kicked\ndata: {}\n\n'); r.clients.delete(c); } });
+    if (r.phase === 'question' && r.game !== 'word' && allIn(r)) reveal(r); else send(r); return {}; },
   // host closes the room: every screen is told, then the room is gone (rejoining it finds nothing)
   end(r, b) { host(r, b); clearTimeout(r.timer); r.clients.forEach(c => c.write('event: end\ndata: {}\n\n')); delete rooms[r.code]; return {}; },
   go(r, b) { host(r, b); if (r.phase === 'brief') { clearTimeout(r.timer); ask(r); } return {}; }, // skip the briefing

@@ -540,3 +540,6 @@ body.tv .rack b { width: clamp(56px, 6vw, 96px); font-size: clamp(32px, 3.2vw, 5
 .swatches b { aspect-ratio: 1; border-radius: calc(16px - var(--c) * 1.2px); cursor: pointer; transition: transform .12s, opacity .3s; -webkit-tap-highlight-color: transparent; }
 .swatches b.on { transform: scale(.8); box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--ink); }
 .swatches.done b { cursor: default; } .swatches.done b:not(.hit) { opacity: .15; } .swatches.done b.hit { box-shadow: 0 0 0 3px var(--ink); }
+/* host's remove-player button on chips and leaderboard rows */
+.kick { all: unset; cursor: pointer; width: 24px; height: 24px; margin-left: 4px; display: grid; place-items: center; border-radius: 50%; font: 700 16px/1 Inter, sans-serif; color: inherit; opacity: .55; flex-shrink: 0; }
+.kick:hover, .kick:focus-visible { opacity: 1; background: var(--map); color: #fff; }

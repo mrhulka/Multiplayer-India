@@ -92,6 +92,13 @@ const U = (n, device = n) => { T.set(n.toLowerCase(), { key: n.toLowerCase(), na
   const pts = Object.fromEntries(snap.reveal.results.map(x => [x.name, [x.points, x.exact]]));
   assert(pts.R1[0] > 900 && pts.R1[1]); assert.strictEqual(pts.R2[1], false); assert(pts.R2[0] > 0 && pts.R2[0] < pts.R1[0] * (T.length - 2) / T.length + 2); assert.deepStrictEqual(pts.R3, [0, false]); }
 
+// the host can remove a player: their screen is told, others can't kick, and that username can't rejoin
+{ const g = require('./game'), { code, token } = g.call('room', { play: 'tv', ...U('KHost') }), [a, b] = ['K1', 'K2'].map(n => g.call('join', { room: code, ...U(n) })), r = getRoom(code), got = [];
+  r.clients.add({ pid: a.id, write: d => got.push(d) });
+  assert.throws(() => g.call('kick', { room: code, token: 'nope', pid: a.id }), /not host/);
+  g.call('kick', { room: code, token, pid: a.id }); assert(!r.players[a.id] && r.players[b.id]); assert(got.some(d => d.startsWith('event: kicked')));
+  assert.throws(() => g.call('join', { room: code, ...U('K1') }), /kicked/); }
+
 // finishing a game logs who played and who won (ties at the top all win); a player's totals add up
 { const g = require('./game'), seen = []; g.useLog(e => seen.push(e));
   g.logResults({ code: 'X', game: 'num', players: { a: { name: 'A', device: 'a', score: 500 }, b: { name: 'B', device: 'b', score: 100 }, c: { name: 'C', device: 'c', score: 500 } } });
