@@ -81,6 +81,17 @@ const U = (n, device = n) => { T.set(n.toLowerCase(), { key: n.toLowerCase(), na
   const res = t.snap().reveal.results; assert.strictEqual(res.length, 4, 'every team member is scored'); assert(res.every(x => x.points === 500 && x.team));
   assert.strictEqual(new Set(t.snap().players.map(p => p.team)).size, 2); }
 
+// Asli Rang Dikhao: grids grow 4x4 -> 8x8; all right and nothing wrong is exact; each wrong tap cancels a right one
+{ const g = require('./game'), d = g.deal('rang', 5); assert.deepStrictEqual(d.map(q => q.cols), [4, 5, 6, 7, 8]); assert(d.every(q => q.tiles.length === q.cols ** 2 && q.targets.length >= 3));
+  const { code, token } = g.call('room', { play: 'tv', ...U('RHost') }), ps = ['R1', 'R2', 'R3'].map(n => g.call('join', { room: code, ...U(n) })), r = getRoom(code);
+  let snap; r.clients.add({ write: x => { if (x.startsWith('data:')) snap = JSON.parse(x.slice(5)); } }); ps.forEach(p => r.clients.add({ pid: p.id, write() {} }));
+  g.call('start', { room: code, token, game: 'rang', rounds: 3 }); const T = r.q.targets, wrong = r.q.tiles.findIndex((_, k) => !T.includes(k)), say = (p, guess) => g.call('answer', { room: code, id: p.id, secret: p.secret, guess });
+  assert.strictEqual(snap.tiles.length, 16); assert.strictEqual(snap.count, T.length); assert(!('targets' in snap) && !snap.reveal, 'targets leak');
+  assert.throws(() => say(ps[0], []), /bad guess/); assert.throws(() => say(ps[0], [99]), /bad guess/);
+  say(ps[0], T); say(ps[1], [...T.slice(1), wrong]); say(ps[2], [wrong]); clearTimeout(r.timer);
+  const pts = Object.fromEntries(snap.reveal.results.map(x => [x.name, [x.points, x.exact]]));
+  assert(pts.R1[0] > 900 && pts.R1[1]); assert.strictEqual(pts.R2[1], false); assert(pts.R2[0] > 0 && pts.R2[0] < pts.R1[0] * (T.length - 2) / T.length + 2); assert.deepStrictEqual(pts.R3, [0, false]); }
+
 // finishing a game logs who played and who won (ties at the top all win); a player's totals add up
 { const g = require('./game'), seen = []; g.useLog(e => seen.push(e));
   g.logResults({ code: 'X', game: 'num', players: { a: { name: 'A', device: 'a', score: 500 }, b: { name: 'B', device: 'b', score: 100 }, c: { name: 'C', device: 'c', score: 500 } } });

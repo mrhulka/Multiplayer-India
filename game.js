@@ -9,7 +9,7 @@ const photo = (q, full) => q?.logo ? `/photos/l-${hid(q.logo)}${full && q.full ?
 const BRIEF = 20000; // AtaaPataa: how-to-play screen before the first question (host can skip)
 const ROUNDS = 8, MIN_ROUNDS = 3, MAX_ROUNDS = 20, EXACT_BONUS = 200, MIN_R = 25, MAX_R = 1000;
 // per game: ms to answer, ms the results stay up before the next question
-const CFG = { map: { ask: 25000, reveal: 5000 }, num: { ask: 25000, reveal: 5000 }, face: { ask: 25000, reveal: 5000 }, dahi: { ask: 30000, reveal: 5000 }, kbq: { ask: 30000, reveal: 5000 }, logo: { ask: 25000, reveal: 5000 }, word: { ask: 75000, reveal: 9000 } };
+const CFG = { map: { ask: 25000, reveal: 5000 }, num: { ask: 25000, reveal: 5000 }, face: { ask: 25000, reveal: 5000 }, dahi: { ask: 30000, reveal: 5000 }, kbq: { ask: 30000, reveal: 5000 }, logo: { ask: 25000, reveal: 5000 }, word: { ask: 75000, reveal: 9000 }, rang: { ask: 25000, reveal: 6000 } };
 const mcq = g => g === 'dahi' || g === 'kbq'; // four-option rounds: Dimaag Ka Dahi and Kaun Banega QuizPati
 const typed = g => g === 'face' || g === 'logo'; // spelled answers: Pehchaan Kaun and Brand Baaja
 const blanks = name => name.replace(/[\p{L}\p{N}]/gu, '_'); // Brand Baaja clue: one box per letter, spaces and & ' - kept
@@ -53,8 +53,24 @@ function dealWords(n) {
     const all = SEEDS.filter(w => w.length === len), fresh = all.filter(w => !used.has(w)), pool = fresh.length ? fresh : all;
     const w = pool[randInt(pool.length)]; used.add(w); return [w]; });
 }
+// Asli Rang Dikhao: tap every tile of one colour. Grids grow 4x4 -> 8x8 and decoys creep closer to the target shade.
+const HUES = { Red: 0, Orange: 30, Yellow: 52, Green: 130, Teal: 175, Blue: 215, Purple: 270, Pink: 330 };
+const hsl = (h, s, l) => `hsl(${Math.round((h + 360) % 360)} ${s}% ${l}%)`;
+function dealRang(n) {
+  const names = Object.keys(HUES);
+  return Array.from({ length: n }, (_, i) => {
+    const d = i / Math.max(1, n - 1), cols = 4 + Math.round(4 * d), N = cols * cols, name = names[randInt(names.length)], h = HUES[name];
+    const T = Math.max(3, Math.round(N * .2) + randInt(3) - 1), spots = new Set(shuffle([...Array(N).keys()]).slice(0, T));
+    const gap = x => Math.min(Math.abs(HUES[x] - h), 360 - Math.abs(HUES[x] - h)), others = names.filter(x => gap(x) >= 60), near = 50 - 22 * d; // near-shade gap: 50° on round 1, 28° on the last
+    const tiles = Array.from({ length: N }, (_, k) => spots.has(k) ? hsl(h + randInt(9) - 4, 72 + randInt(10), 46 + randInt(9))
+      : Math.random() < .6 * d ? hsl(h + (Math.random() < .5 ? -1 : 1) * (near + randInt(8)), 65 + randInt(20), 42 + randInt(16))
+      : hsl(HUES[others[randInt(others.length)]] + randInt(9) - 4, 70 + randInt(12), 46 + randInt(9)));
+    return { name, cols, tiles, targets: [...spots].sort((a, b) => a - b) };
+  });
+}
 function deal(game, n = ROUNDS) {
   if (game === 'word') return dealWords(n);
+  if (game === 'rang') return dealRang(n);
   const used = new Set(seen[game] ||= []);
   let fresh = Q[game].filter(q => !used.has(keyOf(game, q)));
   const want = game === 'face' ? Math.round(n * 0.8) : 0; // Pehchaan Kaun: ~80% new-age (q.recent), ~20% older
@@ -98,7 +114,7 @@ function spellPoints(typed, answers) {
 
 const cfg = r => CFG[r.game] || CFG.map;
 const pub = r => ({ v: r.v = (r.v || 0) + 1, now: Date.now(), code: r.code, play: r.play, host: r.host, secs: cfg(r).ask / 1000, phase: r.phase, game: r.game, mode: r.mode, round: r.round, total: r.rounds || ROUNDS, endsAt: r.endsAt,
-  prompt: r.q && (r.game === 'word' ? 'Make words from these letters' : r.game === 'logo' ? 'Whose logo is this?' : r.game === 'face' ? r.q[1] : r.q.name ?? r.q[0]), blanks: r.game === 'logo' && r.q ? blanks(r.q.name) : undefined, letters: r.game === 'word' && r.q ? r.rack : undefined, options: mcq(r.game) && r.phase === 'question' ? r.opts : undefined,
+  prompt: r.q && (r.game === 'rang' ? `Tap every ${r.q.name.toLowerCase()} tile` : r.game === 'word' ? 'Make words from these letters' : r.game === 'logo' ? 'Whose logo is this?' : r.game === 'face' ? r.q[1] : r.q.name ?? r.q[0]), blanks: r.game === 'logo' && r.q ? blanks(r.q.name) : undefined, letters: r.game === 'word' && r.q ? r.rack : undefined, tiles: r.game === 'rang' && r.q ? r.q.tiles : undefined, cols: r.q?.cols, count: r.q?.targets?.length, options: mcq(r.game) && r.phase === 'question' ? r.opts : undefined,
   img: photo(r.q), photoOnly: !!(r.q?.wiki && r.q?.img), next: r.phase === 'reveal' ? photo(r.deck?.[r.round]) : undefined, unit: r.game === 'num' ? r.q?.[2] : undefined,
   players: Object.entries(r.players).map(([id, p]) => ({ id, name: p.name, score: p.score, answered: id in r.answers, team: r.teams ? TEAMS[p.team] || `Team ${p.team + 1}` : undefined })),
   reveal: r.reveal });
@@ -113,7 +129,7 @@ function logResults(r) {
 const myStats = events => ({ played: events.filter(e => e.kind === 'played').length, won: events.filter(e => e.kind === 'played' && e.n).length, rooms: events.filter(e => e.kind === 'room').length });
 function ask(r) {
   if (r.round >= r.rounds) { r.phase = 'final'; r.q = null; logResults(r); return send(r); }
-  r.q = r.deck[r.round++]; markSeen(r.game, r.q); r.answers = {}; r.reveal = null; r.phase = 'question'; r.askedAt = Date.now(); r.endsAt = r.askedAt + cfg(r).ask;
+  r.q = r.deck[r.round++]; if (r.game !== 'rang') markSeen(r.game, r.q); r.answers = {}; r.reveal = null; r.phase = 'question'; r.askedAt = Date.now(); r.endsAt = r.askedAt + cfg(r).ask;
   r.mode = r.game === 'map' && r.round % 2 === 0 ? 'circle' : 'pin'; // alternate pin / circle rounds
   if (mcq(r.game)) r.opts = shuffle([r.q[1], ...r.q[2]]);
   if (r.game === 'word') do r.rack = shuffle([...r.q[0].toUpperCase()]); while (r.rack.join('') === r.q[0].toUpperCase()); // never hand over the word unjumbled
@@ -135,6 +151,10 @@ function reveal(r) {
     const all = new Set(Object.values(found).flatMap(s => [...s]));
     const missed = [...dict()].filter(w => !all.has(w) && w !== r.q[0] && fits(w, rack)).sort((a, b) => b.length - a.length).slice(0, 8);
     ans = r.q[0]; extra = { who: Object.keys(pts), missed };
+  } else if (game === 'rang') { // speed score (1000 -> 500) scaled by accuracy: each wrong tap cancels a right one
+    const T = r.q.targets.length, hit = id => r.answers[id].pick.filter(k => r.q.targets.includes(k)).length;
+    pts = Object.fromEntries(ids.map(id => { const c = hit(id), acc = Math.max(0, (2 * c - r.answers[id].pick.length) / T); return [id, Math.round(quizPoints(acc > 0, r.answers[id].ms, cfg(r).ask) * acc)]; }));
+    ans = r.q.name; extra = { exactIds: ids.filter(id => hit(id) === T && r.answers[id].pick.length === T) };
   } else if (typed(game)) {
     ans = game === 'face' ? r.q[0] : r.q.name;
     const sp = Object.fromEntries(ids.map(id => [id, spellPoints(r.answers[id].text, game === 'face' ? [r.q[0], ...(r.q[2] || [])] : [ans])]));
@@ -146,11 +166,11 @@ function reveal(r) {
     if (!map) for (const id of ids) if (errs[id] === 0) pts[id] += EXACT_BONUS;
   }
   for (const id in pts) r.players[id].score += pts[id];
-  r.reveal = { answer: ans, unit: game === 'map' ? 'km' : game === 'num' ? r.q[2] : undefined, img: photo(r.q, true), name: game === 'map' ? r.q.name : typed(game) || game === 'word' ? ans : undefined, missed: extra.missed,
+  r.reveal = { answer: ans, unit: game === 'map' ? 'km' : game === 'num' ? r.q[2] : undefined, img: photo(r.q, true), name: game === 'map' ? r.q.name : typed(game) || game === 'word' || game === 'rang' ? ans : undefined, missed: extra.missed, tiles: game === 'rang' ? r.q.tiles : undefined, cols: r.q.cols, targets: r.q.targets,
     fact: game === 'face' ? extra.clue : mcq(game) ? r.q[3] : r.q.fact, options: extra.options, right: extra.right, picks: extra.picks,
     results: (extra.who || ids).map(id => ({ id, name: r.players[id].name, points: pts[id], err: errs[id],
-      guess: game === 'word' ? r.answers[id]?.words || [] : typed(game) ? r.answers[id].text : mcq(game) ? r.opts[r.answers[id].pick] : r.answers[id], ms: r.answers[id]?.ms, team: r.teams ? TEAMS[r.players[id].team] || `Team ${r.players[id].team + 1}` : undefined,
-      exact: game === 'num' ? errs[id] === 0 : typed(game) ? extra.exactIds.includes(id) : mcq(game) ? r.answers[id].pick === extra.right : false })).sort((a, b) => b.points - a.points) };
+      guess: game === 'word' ? r.answers[id]?.words || [] : game === 'rang' ? r.answers[id].pick : typed(game) ? r.answers[id].text : mcq(game) ? r.opts[r.answers[id].pick] : r.answers[id], ms: r.answers[id]?.ms, team: r.teams ? TEAMS[r.players[id].team] || `Team ${r.players[id].team + 1}` : undefined,
+      exact: game === 'num' ? errs[id] === 0 : typed(game) || game === 'rang' ? extra.exactIds.includes(id) : mcq(game) ? r.answers[id].pick === extra.right : false })).sort((a, b) => b.points - a.points) };
   r.phase = 'reveal'; send(r); r.timer = setTimeout(() => ask(r), cfg(r).reveal);
 }
 
@@ -196,7 +216,9 @@ const api = {
       const mine = r.answers[b.id] ||= { words: [] }; if (mine.words.includes(w)) throw 'already';
       if (r.teams && Object.entries(r.answers).some(([id, a]) => r.players[id].team === me.team && a.words.includes(w))) throw 'team has it';
       mine.words.push(w); send(r); return { word: w, points: wordPoints(w, rack) }; }
-    if (mcq(r.game)) { const pick = +b.guess; if (!Number.isInteger(pick) || pick < 0 || pick >= r.opts.length) throw 'bad guess'; g = { pick, ms: Date.now() - r.askedAt }; }
+    if (r.game === 'rang') { const pick = [...new Set(Array.isArray(b.guess) ? b.guess.map(Number) : [])];
+      if (!pick.length || pick.length > r.q.tiles.length || !pick.every(k => Number.isInteger(k) && k >= 0 && k < r.q.tiles.length)) throw 'bad guess'; g = { pick, ms: Date.now() - r.askedAt }; }
+    else if (mcq(r.game)) { const pick = +b.guess; if (!Number.isInteger(pick) || pick < 0 || pick >= r.opts.length) throw 'bad guess'; g = { pick, ms: Date.now() - r.askedAt }; }
     else if (typed(r.game)) { const text = String(b.guess ?? '').trim().slice(0, 60); if (!norm(text)) throw 'bad guess'; g = { text }; }
     else {
       g = r.game === 'map' ? { lat: +b.guess?.lat, lng: +b.guess?.lng } : +b.guess;

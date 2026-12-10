@@ -17,7 +17,8 @@ import dahi from '../public/games/dahi.webp';
 import kbq from '../public/games/kbq.webp';
 import logoArt from '../public/games/logo.webp';
 import wordArt from '../public/games/word.webp';
-const ART = { map, num, face, dahi, kbq, logo: logoArt, word: wordArt };
+import rangArt from '../public/games/rang.webp';
+const ART = { map, num, face, dahi, kbq, logo: logoArt, word: wordArt, rang: rangArt };
 import apk from '../public/lock-it-tv.apk';
 import india from '../public/india-states.json';
 const indiaJson = JSON.stringify(india);
@@ -103,7 +104,7 @@ export default {
     if (pathname.startsWith('/photos/')) return servePhoto(req, env, ctx, pathname.slice(8));
     if (pathname.startsWith('/api/')) return env.HUB.get(env.HUB.idFromName('global-apac'), { locationHint: 'apac' }).fetch(req);
     if (pathname === '/logo.png' || pathname === '/icon.png' || pathname === '/favicon.ico') return new Response(pathname === '/logo.png' ? logo : icon, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=3600' } });
-    const art = pathname.match(/^\/games\/(map|num|face|dahi|kbq|logo|word)\.webp$/);
+    const art = pathname.match(/^\/games\/(map|num|face|dahi|kbq|logo|word|rang)\.webp$/);
     if (art) return new Response(ART[art[1]], { headers: { 'content-type': 'image/webp', 'cache-control': 'public, max-age=3600' } });
     if (pathname === '/og.png') return new Response(og, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
     if (pathname === '/india-states.json') return new Response(indiaJson, { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=86400' } });

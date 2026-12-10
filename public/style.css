@@ -1,7 +1,7 @@
 /* Lock It · Quiz Club: warm sand, condensed headlines, black pills, one earthy flat colour per game, paper-collage art. */
 :root {
   --bg: #ECE5D8; --surface: #FAF6EF; --line: #E2D9CA; --line2: #D6CBB8; --ink: #121212; --muted: #5F584D; --on-ink: #FAF6EF;
-  --map: #C9452E; --num: #4F62A0; --face: #F0B43C; --dahi: #3A7457; --kbq: #7C5FD0; --logo: #1E8C93; --word: #C2477A; /* tomato · slate · mustard · forest · violet · teal · raspberry */
+  --map: #C9452E; --num: #4F62A0; --face: #F0B43C; --dahi: #3A7457; --kbq: #7C5FD0; --logo: #1E8C93; --word: #C2477A; --rang: #5E7D17; /* tomato · slate · mustard · forest · violet · teal · raspberry */
   --accent: #C2410C; --good: #2F7A12; --bad: #C2263B;
   --ease: cubic-bezier(.2, .8, .2, 1); --spring: cubic-bezier(.34, 1.5, .64, 1);
   --r: clamp(20px, 2vw, 28px); --pad: clamp(16px, 2vw, 26px);
@@ -28,7 +28,7 @@ body.phone #app { max-width: 560px; padding: max(16px, env(safe-area-inset-top))
 .stack { display: flex; flex-direction: column; gap: 14px; }
 .accent { color: var(--accent); }
 .h-sec { font-size: clamp(30px, 2vw + 14px, 44px); }
-.g-map { --g: var(--map); } .g-num { --g: var(--num); } .g-face { --g: var(--face); } .g-dahi { --g: var(--dahi); } .g-kbq { --g: var(--kbq); } .g-logo { --g: var(--logo); } .g-word { --g: var(--word); }
+.g-map { --g: var(--map); } .g-num { --g: var(--num); } .g-face { --g: var(--face); } .g-dahi { --g: var(--dahi); } .g-kbq { --g: var(--kbq); } .g-logo { --g: var(--logo); } .g-word { --g: var(--word); } .g-rang { --g: var(--rang); }
 [class*="g-"] { --on-g: #FFFFFF; } .g-face { --on-g: var(--ink); } /* text that sits on a game colour */
 
 button { touch-action: manipulation; font: 700 17px Inter, sans-serif; border: 0; border-radius: 16px; padding: 16px 24px; min-height: 52px; cursor: pointer; color: var(--on-ink); background: var(--ink);
@@ -534,3 +534,9 @@ body.tv .rack b { width: clamp(56px, 6vw, 96px); font-size: clamp(32px, 3.2vw, 5
 .found span.big { background: var(--word); color: #fff; } .found span.big b { color: #fff; }
 .lbi span small { font: 600 11px Inter, sans-serif; opacity: .65; margin-left: 4px; }
 .wordq p { color: inherit; opacity: .9; font-weight: 600; }
+/* Asli Rang Dikhao: the tile grid; gaps tighten as the grid grows */
+.rangq { align-items: center; text-align: center; }
+.swatches { display: grid; grid-template-columns: repeat(var(--c), 1fr); gap: calc(14px - var(--c) * 1px); width: 100%; max-width: min(100%, 58vh); margin-inline: auto; padding: 8px; background: var(--surface); border-radius: 16px; }
+.swatches b { aspect-ratio: 1; border-radius: calc(16px - var(--c) * 1.2px); cursor: pointer; transition: transform .12s, opacity .3s; -webkit-tap-highlight-color: transparent; }
+.swatches b.on { transform: scale(.8); box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--ink); }
+.swatches.done b { cursor: default; } .swatches.done b:not(.hit) { opacity: .15; } .swatches.done b.hit { box-shadow: 0 0 0 3px var(--ink); }
