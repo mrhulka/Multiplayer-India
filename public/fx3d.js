@@ -1,4 +1,4 @@
-// Lock It 3D moments (three.js): the homepage friends scene, the AtaaPataa reveal map, the Asli Rang Dikhao board and the winners' podium.
+// Lock It 3D moments (three.js): the homepage player blobs, the AtaaPataa reveal map, the Asli Rang Dikhao board and the winners' podium.
 // Every piece sits on top of the normal 2D page, which stays underneath as the fallback (and for taps and screen readers).
 import * as T from '/vendor/three.js';
 
@@ -58,7 +58,7 @@ function mount(host, { cls = 'fx3d', interactive = false, fixed = false } = {}) 
     if (slowFor > 1500) { slowFor = 0; if (pr > 1) { pr = 1; renderer.setPixelRatio(1); resize(); } else me.frozen = true; } // struggling: lower resolution, then fewer frames
     if (me.frozen && now - (me.drawn || 0) < 500) return; // a very slow device still reaches the end of each animation, at 2 frames a second
     const step = me.frozen ? Math.min(.5, (now - (me.drawn || now)) / 1000) : dt; me.drawn = now;
-    me.update?.((now - t0) / 1000, step); renderer.render(scene, camera);
+    me.update?.((now - t0) / 1000, step); renderer.render(scene, me.camera);
   };
   resize(); requestAnimationFrame(loop); return me;
 }
@@ -67,69 +67,63 @@ function mount(host, { cls = 'fx3d', interactive = false, fixed = false } = {}) 
 function softFloor(R) { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
   r.addColorStop(0, 'rgba(200,188,166,.75)'); r.addColorStop(.6, 'rgba(200,188,166,.45)'); r.addColorStop(1, 'rgba(200,188,166,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128);
   const m = new T.Mesh(new T.CircleGeometry(R, 48), new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; return m; }
-// ---------- homepage hero: friends join from their phones, answers race to the TV, one of them wins. Loops with a new winner. ----------
 const crownGeo = () => new T.ExtrudeGeometry(new T.Shape([[-.7, 0], [.7, 0], [.85, .75], [.4, .35], [0, .9], [-.4, .35], [-.85, .75]].map(([a, b]) => new T.Vector2(a, b))), { depth: .2, bevelEnabled: false }).center();
-export async function hero(host) {
-  if (!host || host.querySelector('.fx3d')) return; host.classList.add('is3d');
-  const fx = mount(host), { scene, camera } = fx; lights(scene); await fonts;
-  const cols = ['--map', '--num', '--dahi', '--kbq'].map(css), NAMES = ['Priya', 'Arjun', 'Meera', 'Kabir'], LOOP = 10;
-  scene.add(softFloor(7));
-  // the TV everyone plays on, with a live score bar per friend
-  const tv = new T.Group(); tv.position.set(0, 2.55, -2.2); scene.add(tv);
-  tv.add(ink(new T.Mesh(slab(4.2, 2.6, .25, .25), toon(INK)), .02));
-  const screen = new T.Mesh(new T.PlaneGeometry(3.8, 2.2), new T.MeshBasicMaterial({ color: CREAM })); screen.position.z = .2; tv.add(screen);
-  const stand = ink(new T.Mesh(new T.CylinderGeometry(.12, .12, 1.3, 12), toon(INK)), .05); stand.position.y = -1.9; tv.add(stand);
-  const bars = cols.map((c, i) => { const b = new T.Mesh(new T.BoxGeometry(.55, 1, .05).translate(0, .5, 0), new T.MeshBasicMaterial({ color: c })); b.position.set(-1.2 + i * .8, -.9, .24); tv.add(b); return b; });
-  const friends = cols.map((c, i) => {
-    const f = new T.Group(), x = -3.3 + i * 2.2, z = i === 1 || i === 2 ? 1.4 : .7; f.position.set(x, 0, z); f.rotation.y = -x * .12;
-    const body = ink(new T.Mesh(new T.CapsuleGeometry(.48, .75, 6, 16), toon(c)), .05); body.position.y = .95;
-    const head = ink(new T.Mesh(new T.SphereGeometry(.5, 24, 16), toon('#F6D7B8')), .05); head.position.y = 2.15;
-    const eyeG = new T.SphereGeometry(.065, 10, 8), eyeM = new T.MeshBasicMaterial({ color: INK });
-    for (const ex of [-.17, .17]) { const e = new T.Mesh(eyeG, eyeM); e.position.set(ex, 2.2, .45); f.add(e); }
-    const smile = new T.Mesh(new T.TorusGeometry(.13, .03, 6, 16, Math.PI), eyeM); smile.position.set(0, 2.03, .47); smile.rotation.z = Math.PI; f.add(smile);
-    const phone = ink(new T.Mesh(slab(.42, .72, .08, .07), toon(INK)), .08); phone.position.set(.12, 1.15, .62); phone.rotation.x = -.5;
-    const glow = new T.Mesh(new T.PlaneGeometry(.34, .6), new T.MeshBasicMaterial({ color: '#555' })); glow.position.z = .05; phone.add(glow);
-    const crown = ink(new T.Mesh(crownGeo(), toon('#F0B43C')), .08); crown.scale.setScalar(.5); crown.visible = false;
-    const name = tag(NAMES[i], { h: .42 }); f.add(body, head, phone, crown, name);
-    // the line from this friend's phone to the TV, and the answers that travel along it
-    const from = new T.Vector3(x + .12, 1.3, z + .6), to = new T.Vector3(-1.2 + i * .8, 1.9, -2.0), mid = from.clone().lerp(to, .5).add(new T.Vector3(0, 2.2, 0));
-    const curve = new T.QuadraticBezierCurve3(from, mid, to);
-    const arc = new T.Mesh(new T.TubeGeometry(curve, 40, .045, 6), new T.MeshBasicMaterial({ color: c })); scene.add(arc); // drawn from the phone to the TV as they connect
-    const orbs = Array.from({ length: 6 }, () => { const o = ink(new T.Mesh(new T.SphereGeometry(.13, 12, 8), toon(c)), .2); o.visible = false; scene.add(o); return o; });
-    scene.add(f); return { f, body, head, phone, glow, crown, name, arc, curve, orbs, c, plan: [] };
+// ---------- homepage: player blobs drift around the whole page, bounce off the screen edges, react to scrolling and race for coins ----------
+let blobFx = null;
+export function blobs(on) {
+  document.documentElement.classList.toggle('blobs', !!on); // page sections turn see-through so the blobs stay visible all the way down
+  if (!on) { blobFx?.stop(); blobFx = null; return; }
+  if (blobFx) return;
+  const fx = blobFx = mount(document.body, { cls: 'bg3d-canvas', fixed: true }), { scene } = fx; lights(scene);
+  const cam = fx.camera = new T.OrthographicCamera(0, 1, 0, -1, -2000, 2000); cam.position.z = 1000; // 1 unit = 1 CSS pixel, y down the screen
+  fx.onResize = (w, h) => { cam.right = w; cam.bottom = -h; cam.updateProjectionMatrix(); };
+  const W = () => fx.size.w, H = () => fx.size.h, small = () => Math.min(W(), H()) < 700;
+  const ball = new T.SphereGeometry(1, 40, 28), eyeW = new T.SphereGeometry(1, 20, 14), white = new T.MeshBasicMaterial({ color: '#FFFFFF' }), black = new T.MeshBasicMaterial({ color: INK });
+  const cols = ['--map', '--num', '--face', '--dahi', '--kbq'].map(css);
+  const list = cols.slice(0, small() ? 4 : 5).map((c, i) => {
+    const g = new T.Group(), body = ink(new T.Mesh(ball, toon(c)), .045); g.add(body);
+    const eyes = [-1, 1].map(sx => { const e = new T.Mesh(eyeW, white), p = new T.Mesh(eyeW, black); e.add(p); p.scale.setScalar(.55); p.position.z = .55; e.userData.sx = sx; g.add(e); return e; });
+    scene.add(g); const a = Math.random() * Math.PI * 2;
+    return { g, body, eyes, x: W() * (.15 + .7 * Math.random()), y: H() * (.15 + .7 * Math.random()), vx: Math.cos(a) * 50, vy: Math.sin(a) * 50,
+      sx: 0, svx: 0, sy: 0, svy: 0, ph: Math.random() * 6, wob: Math.random() * 6, grow: 0, hop: 0, i };
   });
-  // confetti for the winner
-  const N = 90, bits = new T.InstancedMesh(new T.PlaneGeometry(.12, .2), new T.MeshBasicMaterial({ side: T.DoubleSide }), N), P = [], o3 = new T.Object3D(), confCols = ['#FF8A3D', '#4DA3FF', '#FF6FA8', '#B9E86A', '#F0B43C'];
-  for (let i = 0; i < N; i++) { bits.setColorAt(i, new T.Color(confCols[i % 5])); P.push({ p: new T.Vector3(), v: new T.Vector3(), r: new T.Euler() }); } bits.instanceColor.needsUpdate = true; scene.add(bits);
-  let loopN = -1, winner = 0;
-  const newLoop = n => { loopN = n; winner = (n * 3 + 1) % 4; // a different winner each time
-    friends.forEach((fr, i) => { const k = i === winner ? 6 : 2 + ((i + n) % 3); fr.plan = Array.from({ length: k }, (_, j) => 2.6 + j * (3.4 / k) + ((i * 7 + j * 3) % 5) * .08); fr.crown.visible = false; });
-    const w = friends[winner].f.position; P.forEach(b => { b.p.set(w.x, 3, w.z); b.v.set((Math.random() - .5) * 5, 4 + Math.random() * 4, (Math.random() - .5) * 3); b.r.set(Math.random() * 6, Math.random() * 6, 0); }); };
-  const ptr = { x: 0, y: 0 }, move = e => { ptr.x = e.clientX / innerWidth * 2 - 1; ptr.y = e.clientY / innerHeight * 2 - 1; };
-  addEventListener('pointermove', move, { passive: true }); const stop = fx.stop; fx.stop = () => { removeEventListener('pointermove', move); stop(); };
-  fx.onResize = (w, h) => { const d = 10.8 * Math.max(1, 1.3 / (w / h)); camera.position.set(0, 3.8, d); };
-  fx.update = (time, dt) => {
-    const n = Math.floor(time / LOOP), t = time % LOOP; if (n !== loopN) newLoop(n);
-    camera.position.x += (ptr.x * 1.2 + Math.sin(time * .2) * .6 - camera.position.x) * Math.min(1, dt * 2); camera.lookAt(0, 1.9, 0);
-    const out = ease((t - 9.3) / .5); // everyone ducks out before the next game
-    friends.forEach((fr, i) => {
-      const join = .2 + i * .35, k = bounce((t - join) / .6) * (1 - out), won = i === winner && t > 6.6;
-      fr.f.scale.setScalar(Math.max(.001, k)); fr.f.visible = k > .001;
-      const hops = fr.plan.filter(p => t > p + .5 && t < p + .8).length, jump = won ? Math.abs(Math.sin((t - 6.6) * 6)) * .6 : hops * .15;
-      fr.f.position.y = jump; fr.head.rotation.z = Math.sin(time * 2 + i) * .08; fr.body.rotation.z = Math.sin(time * 1.5 + i * 2) * .04;
-      const on = t > join + .7; fr.glow.material.color.set(on ? fr.c : '#555');
-      fr.arc.geometry.setDrawRange(0, 36 * Math.floor(40 * ease((t - join - .6) / .6) * (1 - out)));
-      fr.name.position.set(0, 3.05, 0); fr.name.material.opacity = ease((t - join - .3) / .3);
-      fr.crown.visible = won; if (won) { fr.crown.position.set(0, 2.85 + (1 - bounce((t - 6.6) / .6)) * 2, 0); fr.crown.rotation.y = time * 2; fr.name.position.y = 3.55; }
-      let arrived = 0; fr.orbs.forEach((o, j) => { const p = fr.plan[j], q = p == null ? -1 : (t - p) / .7; o.visible = q > 0 && q < 1; if (o.visible) o.position.copy(fr.curve.getPoint(ease(q))); if (q >= 1) arrived++; });
-      const target = Math.max(.02, arrived / 6 * 1.7) * (1 - out); bars[i].scale.y += (target - bars[i].scale.y) * Math.min(1, dt * 8);
-    });
-    const c = t > 6.7 && t < 9.6; bits.visible = c;
-    if (c) for (let i = 0; i < N; i++) { const b = P[i]; b.v.y -= 9 * dt; b.v.multiplyScalar(1 - 1.4 * dt); b.p.addScaledVector(b.v, dt); if (b.p.y < .02) { b.p.y = .02; b.v.set(0, 0, 0); }
-      b.r.x += dt * 6; b.r.y += dt * 4; o3.position.copy(b.p); o3.rotation.copy(b.r); o3.updateMatrix(); bits.setMatrixAt(i, o3.matrix); }
-    bits.instanceMatrix.needsUpdate = true;
+  const R = b => (small() ? 34 : 52) * (1 + b.grow * .07); // radius in CSS px; each coin makes a blob a little bigger
+  // the coin they race for
+  const coin = ink(new T.Mesh(new T.CylinderGeometry(1, 1, .28, 32).rotateX(Math.PI / 2), toon('#F0B43C')), .08); scene.add(coin);
+  const C = { x: 0, y: 0, on: false, at: 2, pop: 0 };
+  let lastY = scrollY, kick = 0; const onScroll = () => { kick += scrollY - lastY; lastY = scrollY; };
+  addEventListener('scroll', onScroll, { passive: true }); const stop = fx.stop; fx.stop = () => { removeEventListener('scroll', onScroll); stop(); };
+  fx.update = (t, dt) => {
+    const w = W(), h = H(), push = Math.max(-500, Math.min(500, kick)) * 1.1; kick = 0; // scrolling nudges everyone the other way, then they bounce back
+    if (!C.on && t > C.at) Object.assign(C, { on: true, x: w * (.15 + .7 * Math.random()), y: h * (.2 + .6 * Math.random()), pop: 0 });
+    for (const b of list) {
+      const r = R(b); b.vy -= push;
+      // wander: a slow turn, plus a gentle pull toward the coin
+      const turn = Math.sin(t * .35 + b.ph) * .35 * dt, cs = Math.cos(turn), sn = Math.sin(turn); [b.vx, b.vy] = [b.vx * cs - b.vy * sn, b.vx * sn + b.vy * cs];
+      if (C.on) { const dx = C.x - b.x, dy = C.y - b.y, d = Math.hypot(dx, dy) || 1; b.vx += dx / d * 14 * dt; b.vy += dy / d * 14 * dt; }
+      const sp = Math.hypot(b.vx, b.vy) || 1, want = C.on ? 70 : 50; const k = 1 + (want / sp - 1) * Math.min(1, dt * .8); b.vx *= k; b.vy *= k; // drift back to an easy pace
+      b.x += b.vx * dt; b.y += b.vy * dt;
+      // screen edges: bounce and squash
+      if (b.x < r) { b.x = r; b.vx = Math.abs(b.vx); b.svx -= Math.min(4, b.vx / 60); } else if (b.x > w - r) { b.x = w - r; b.vx = -Math.abs(b.vx); b.svx -= Math.min(4, -b.vx / 60); }
+      if (b.y < r) { b.y = r; b.vy = Math.abs(b.vy) * .9; b.svy -= Math.min(4, b.vy / 60); } else if (b.y > h - r) { b.y = h - r; b.vy = -Math.abs(b.vy) * .9; b.svy -= Math.min(4, -b.vy / 60); }
+      if (C.on && Math.hypot(C.x - b.x, C.y - b.y) < r + 16) { C.on = false; C.at = t + 3 + Math.random() * 3; C.pop = 1; C.px = C.x; C.py = C.y; b.grow = Math.min(4, b.grow + 1); b.hop = 1; }
+      b.grow = Math.max(0, b.grow - dt * .05); b.hop = Math.max(0, b.hop - dt * 1.8);
+    }
+    // blobs nudge each other apart
+    for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) { const a = list[i], c = list[j], dx = c.x - a.x, dy = c.y - a.y, d = Math.hypot(dx, dy) || 1, m = R(a) + R(c);
+      if (d < m) { const nx = dx / d, ny = dy / d, o = (m - d) / 2; a.x -= nx * o; a.y -= ny * o; c.x += nx * o; c.y += ny * o;
+        const rel = (c.vx - a.vx) * nx + (c.vy - a.vy) * ny; if (rel < 0) { a.vx += rel * nx; a.vy += rel * ny; c.vx -= rel * nx; c.vy -= rel * ny; a.svx -= .8; c.svx -= .8; } } }
+    for (const b of list) {
+      for (const s of ['x', 'y']) { const v = 'sv' + s, q = 's' + s; b[v] += (-60 * b[q] - 7 * b[v]) * dt; b[q] += b[v] * dt; } // squash springs
+      const r = R(b), breathe = Math.sin(t * 1.4 + b.wob) * .035, hop = Math.sin(b.hop * Math.PI) * .25;
+      b.g.position.set(b.x, -b.y + hop * r, 0); b.g.scale.set(r * (1 + b.sx * .18 + breathe - b.sy * .1 + hop * .1), r * (1 + b.sy * .18 - breathe - b.sx * .1 + hop * .15), r);
+      const lx = (b.vx / 90), ly = -(b.vy / 90); // eyes look where the blob is heading
+      for (const e of b.eyes) { e.scale.setScalar(.2); e.position.set(e.userData.sx * .32, .2, .86); e.children[0].position.set(Math.max(-.4, Math.min(.4, lx)), Math.max(-.4, Math.min(.4, ly)), .6); }
+    }
+    coin.visible = C.on || C.pop > 0;
+    if (C.on) { const s = (small() ? 13 : 18) * Math.min(1, (t - C.at) * 3); coin.position.set(C.x, -C.y + Math.sin(t * 2) * 5, 0); coin.scale.setScalar(Math.max(.01, s)); coin.rotation.y = t * 2; }
+    else if (C.pop > 0) { C.pop = Math.max(0, C.pop - dt * 3); coin.position.set(C.px, -C.py + (1 - C.pop) * 30, 0); coin.scale.setScalar((small() ? 13 : 18) * (1 + (1 - C.pop)) * C.pop); }
   };
-  return fx;
 }
 
 // ---------- AtaaPataa reveal: India in 3D, pins drop in, the camera swoops to the answer ----------

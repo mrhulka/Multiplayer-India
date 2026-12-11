@@ -67,7 +67,7 @@ const buzz = ms => navigator.vibrate?.(ms);
 // 3D moments (three.js) load only when needed; no WebGL, reduced motion or any error -> the 2D page underneath stays as it is
 const FX3D = !matchMedia('(prefers-reduced-motion: reduce)').matches && (() => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; } })();
 let fxP; const fx = f => FX3D ? (fxP ||= import('/fx3d.js')).then(f) : Promise.reject('no 3d');
-const hero3d = () => fx(m => m.hero($('.stickers'))).catch(() => {}); // homepage: friends connect and compete
+const blobs = on => (on || fxP) && fx(m => m.blobs(on)).catch(() => {}); // homepage: player blobs racing around the page
 const INDIA = [[6.5, 68.1], [35.6, 97.4]];
 // room links carry the sharer's username, so the WhatsApp preview can say who's inviting
 const joinUrl = code => `${location.origin}/?room=${code}${me.user ? '&by=' + encodeURIComponent(me.user) : ''}`;
@@ -91,7 +91,7 @@ function nameScreen() {
     <label for="pin">4-digit PIN <span class="muted" style="font-weight:600">· you’ll need it on a new phone</span></label>
     <div class="inline"><input id="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="4" pattern="[0-9]{4}" placeholder="••••" required><button>Let’s go</button></div>
     <p class="muted" style="font-size:14px">Been here before? Type your username and PIN to pick up your wins.</p><p id="err" class="accent" role="alert"></p></form>`));
-  if (!coarse()) $('#n').focus(); hero3d();
+  if (!coarse()) $('#n').focus(); blobs(true);
   $('#f').onsubmit = async e => {
     e.preventDefault(); const btn = $('#f button'); btn.disabled = true;
     const r = await post('user', { user: $('#n').value.trim(), pin: $('#pin').value.trim() }); btn.disabled = false;
@@ -124,7 +124,7 @@ function home(msg = '') {
   fetch(`/api/me?user=${encodeURIComponent(me.user)}&token=${encodeURIComponent(me.utoken)}`).then(r => r.json()).then(m => { const w = $('#wins'); if (w && m.played) { w.hidden = false; w.lastChild.textContent = fmt(m.won); }
     const el = $('#mine'); if (el && m.played + m.rooms) el.innerHTML =
     `<span class="label">Your record</span><div><b>${fmt(m.played)}</b><small>games played</small></div><div><b>${fmt(m.won)}</b><small>games won</small></div><div><b>${fmt(m.rooms)}</b><small>rooms created</small></div>`; }).catch(() => {});
-  hero3d(); if (TVAPP) $('[data-play]').focus(); // the remote starts on "Same room"
+  blobs(true); if (TVAPP) $('[data-play]').focus(); // the remote starts on "Same room"
   document.querySelectorAll('[data-play]').forEach(b => b.onclick = () => create(b.dataset.play));
   $('#j').onsubmit = e => { e.preventDefault(); join($('#c').value.trim().toUpperCase()); };
 }
@@ -221,7 +221,7 @@ document.addEventListener('click', e => {
 
 function draw(s) {
   app.classList.toggle('fit', !isTv() && s.phase === 'question' && (s.game === 'map' || mcq(s.game))); // map / option rounds: exactly one screen
-  ({ lobby, brief, question, reveal, final })[s.phase](s);
+  blobs(false); ({ lobby, brief, question, reveal, final })[s.phase](s);
   $('#lobby') && ($('#lobby').onclick = () => post('lobby', { room: me.room, token: me.token }));
   $('#end') && ($('#end').onclick = endGame);
   document.querySelectorAll('[data-game]').forEach(b => b.onclick = () => { const g = b.dataset.game, rounds = +$(`[data-rounds="${g}"]`).value;
