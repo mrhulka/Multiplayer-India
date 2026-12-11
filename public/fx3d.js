@@ -73,24 +73,27 @@ const crownGeo = () => new T.ExtrudeGeometry(new T.Shape([[-.7, 0], [.7, 0], [.8
 const MAXB = 6;
 const BLOB_FRAG = `
 uniform vec3 uB[${MAXB}]; uniform vec2 uV[${MAXB}]; uniform vec2 uS[${MAXB}]; uniform vec3 uC[${MAXB}]; uniform float uPR, uT; uniform vec3 uInk;
-float field(vec2 p, out vec3 col) {
-  float f = 0., w = 0.; col = vec3(0.);
+float field(vec2 p, out vec3 col, out vec3 nrm) {
+  float f = 0., w = 0.; col = vec3(0.); nrm = vec3(0.);
   for (int i = 0; i < ${MAXB}; i++) { vec3 b = uB[i]; if (b.z <= 0.) continue;
     vec2 d = p - b.xy, v = uV[i]; float s = length(v);
-    if (s > 1.) { vec2 n = v / s; float k = 1. + min(s, 400.) / 400. * .7, al = dot(d, n); d = (d - al * n) * (1. + (k - 1.) * .35) + n * al / k; } // stretch along the way it's moving
-    d /= 1. + uS[i]; // squash after hitting an edge
-    float a = atan(d.y, d.x), r = b.z * (1. + .07 * sin(3. * a + uT * 1.1 + float(i) * 2.1) + .05 * sin(5. * a - uT * 1.6 + float(i))); // slow wobble of the edge
-    float k = dot(d, d) / (r * r * 2.25), q = k < 1. ? pow(1. - k, 3.) / .171 : 0.; /* short reach: blobs only melt together when they touch */ f += q; col += uC[i] * q * q; w += q * q; }
+    if (s > 1.) { vec2 n = v / s; float k = 1. + min(s, 400.) / 400. * .18, al = dot(d, n); d = (d - al * n) * k + n * al / k; } /* a little stretch along the way it moves, same volume */
+    d /= 1. + uS[i]; /* squash after hitting an edge, springs back round */
+    vec2 u = d / b.z; float k = dot(u, u) / 2.25; if (k >= 1.) continue;
+    float q = pow(1. - k, 3.) / .171; f += q; col += uC[i] * q * q; w += q * q;
+    nrm += vec3(u, sqrt(max(0., 1. - dot(u, u))) + .02) * q; } /* sphere normal of each drop, blended where two touch */
   col /= max(w, 1e-4); return f;
 }
 void main() {
-  vec2 p = gl_FragCoord.xy / uPR; vec3 col; float f = field(p, col);
-  if (f < .7) discard;
-  vec3 c2; float fx = field(p + vec2(1., 0.), c2), fy = field(p + vec2(0., 1.), c2);
-  vec3 n = normalize(vec3(-(fx - f) * 2.5, -(fy - f) * 2.5, 1.)), L = normalize(vec3(-.45, .6, .65));
-  vec3 lit = col * (.72 + .38 * max(dot(n, L), 0.)) + vec3(1.) * pow(max(dot(reflect(-L, n), vec3(0., 0., 1.)), 0.), 28.) * .55; // glossy, like a thick liquid
-  float aa = fwidth(f), body = smoothstep(1. - aa, 1. + aa, f), rim = smoothstep(.8 - aa, .8 + aa, f);
-  gl_FragColor = vec4(mix(uInk, lit, body), rim);
+  vec2 p = gl_FragCoord.xy / uPR; vec3 col, n, c2, n2; float f = field(p, col, n), sh = field(p + vec2(-2., 6.), c2, n2);
+  float aa = fwidth(f), body = smoothstep(1. - aa, 1. + aa, f), shA = smoothstep(.3, 1.3, sh) * .14 * (1. - body);
+  if (body + shA <= 0.) discard;
+  n = normalize(n); vec3 L = normalize(vec3(-.5, .6, .7)), H = normalize(L + vec3(0., 0., 1.));
+  float dif = max(dot(n, L), 0.), spec = pow(max(dot(n, H), 0.), 70.), fres = pow(1. - n.z, 2.);
+  vec3 lit = col * (.42 + .7 * dif); lit = mix(lit, col * .5, fres * .55); /* darker towards the edge: reads as a ball */
+  lit += col * .3 * smoothstep(.1, -.7, n.y) * fres; /* light bouncing back into the underside */
+  lit += vec3(1.) * (spec * .9 + pow(max(dot(n, H), 0.), 8.) * .08); /* wet gloss */
+  gl_FragColor = vec4(mix(uInk, lit, body), body + shA);
 }`;
 let blobFx = null;
 export function blobs(on) {
@@ -128,10 +131,10 @@ export function blobs(on) {
       b.grow = Math.max(0, b.grow - dt * .04);
     }
     // when two blobs meet they sink into each other a little (soft push), so they merge and pull apart like goo
-    for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) { const a = list[i], c = list[j], dx = c.x - a.x, dy = c.y - a.y, d = Math.hypot(dx, dy) || 1, m = (R(a) + R(c)) * .9;
+    for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) { const a = list[i], c = list[j], dx = c.x - a.x, dy = c.y - a.y, d = Math.hypot(dx, dy) || 1, m = (R(a) + R(c)) * 1.15;
       if (d < m) { const f = (m - d) * 2.2 * dt * 60 * .2, nx = dx / d, ny = dy / d; a.vx -= nx * f; a.vy -= ny * f; c.vx += nx * f; c.vy += ny * f; } }
-    list.forEach((b, i) => { for (const s of ['x', 'y']) { const v = 'sv' + s, q = 's' + s; b[v] += (-40 * b[q] - 6 * b[v]) * dt; b[q] += b[v] * dt; } // squash springs, slow and gooey
-      U.uB.value[i].set(b.x, h - b.y, R(b)); U.uV.value[i].set(b.vx, -b.vy); U.uS.value[i].set(Math.max(-.4, Math.min(.4, -b.sx * .25)), Math.max(-.4, Math.min(.4, -b.sy * .25))); });
+    list.forEach((b, i) => { for (const s of ['x', 'y']) { const v = 'sv' + s, q = 's' + s; b[v] += (-60 * b[q] - 13 * b[v]) * dt; b[q] += b[v] * dt; } // squash springs, slow and gooey
+      U.uB.value[i].set(b.x, h - b.y, R(b)); U.uV.value[i].set(b.vx, -b.vy); U.uS.value[i].set(Math.max(-.25, Math.min(.25, -b.sx * .2)), Math.max(-.25, Math.min(.25, -b.sy * .2))); });
     // gold drop: grows in, bobs, then gets soaked up by whoever reaches it
     if (C.on) C.r = Math.min(8, C.r + dt * 16);
     else if (C.by) { C.x += (C.by.x - C.x) * Math.min(1, dt * 6); C.y += (C.by.y - C.y) * Math.min(1, dt * 6); C.r = Math.max(0, C.r - dt * 14); if (!C.r) { C.by = null; C.at = t + 3 + Math.random() * 3; } }
