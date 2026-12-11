@@ -68,61 +68,74 @@ function softFloor(R) { const c = document.createElement('canvas'); c.width = c.
   r.addColorStop(0, 'rgba(200,188,166,.75)'); r.addColorStop(.6, 'rgba(200,188,166,.45)'); r.addColorStop(1, 'rgba(200,188,166,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128);
   const m = new T.Mesh(new T.CircleGeometry(R, 48), new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; return m; }
 const crownGeo = () => new T.ExtrudeGeometry(new T.Shape([[-.7, 0], [.7, 0], [.85, .75], [.4, .35], [0, .9], [-.4, .35], [-.85, .75]].map(([a, b]) => new T.Vector2(a, b))), { depth: .2, bevelEnabled: false }).center();
-// ---------- homepage: player blobs drift around the whole page, bounce off the screen edges, react to scrolling and race for coins ----------
+// ---------- homepage: small liquid blobs (one metaball shader) drift around the whole page, bounce off the screen edges,
+// get pushed by scrolling, merge and pull apart when they meet, and race to soak up a gold drop ----------
+const MAXB = 6;
+const BLOB_FRAG = `
+uniform vec3 uB[${MAXB}]; uniform vec2 uV[${MAXB}]; uniform vec2 uS[${MAXB}]; uniform vec3 uC[${MAXB}]; uniform float uPR, uT; uniform vec3 uInk;
+float field(vec2 p, out vec3 col) {
+  float f = 0., w = 0.; col = vec3(0.);
+  for (int i = 0; i < ${MAXB}; i++) { vec3 b = uB[i]; if (b.z <= 0.) continue;
+    vec2 d = p - b.xy, v = uV[i]; float s = length(v);
+    if (s > 1.) { vec2 n = v / s; float k = 1. + min(s, 400.) / 400. * .7, al = dot(d, n); d = (d - al * n) * (1. + (k - 1.) * .35) + n * al / k; } // stretch along the way it's moving
+    d /= 1. + uS[i]; // squash after hitting an edge
+    float a = atan(d.y, d.x), r = b.z * (1. + .07 * sin(3. * a + uT * 1.1 + float(i) * 2.1) + .05 * sin(5. * a - uT * 1.6 + float(i))); // slow wobble of the edge
+    float k = dot(d, d) / (r * r * 2.25), q = k < 1. ? pow(1. - k, 3.) / .171 : 0.; /* short reach: blobs only melt together when they touch */ f += q; col += uC[i] * q * q; w += q * q; }
+  col /= max(w, 1e-4); return f;
+}
+void main() {
+  vec2 p = gl_FragCoord.xy / uPR; vec3 col; float f = field(p, col);
+  if (f < .7) discard;
+  vec3 c2; float fx = field(p + vec2(1., 0.), c2), fy = field(p + vec2(0., 1.), c2);
+  vec3 n = normalize(vec3(-(fx - f) * 2.5, -(fy - f) * 2.5, 1.)), L = normalize(vec3(-.45, .6, .65));
+  vec3 lit = col * (.72 + .38 * max(dot(n, L), 0.)) + vec3(1.) * pow(max(dot(reflect(-L, n), vec3(0., 0., 1.)), 0.), 28.) * .55; // glossy, like a thick liquid
+  float aa = fwidth(f), body = smoothstep(1. - aa, 1. + aa, f), rim = smoothstep(.8 - aa, .8 + aa, f);
+  gl_FragColor = vec4(mix(uInk, lit, body), rim);
+}`;
 let blobFx = null;
 export function blobs(on) {
   document.documentElement.classList.toggle('blobs', !!on); // page sections turn see-through so the blobs stay visible all the way down
   if (!on) { blobFx?.stop(); blobFx = null; return; }
   if (blobFx) return;
-  const fx = blobFx = mount(document.body, { cls: 'bg3d-canvas', fixed: true }), { scene } = fx; lights(scene);
-  const cam = fx.camera = new T.OrthographicCamera(0, 1, 0, -1, -2000, 2000); cam.position.z = 1000; // 1 unit = 1 CSS pixel, y down the screen
-  fx.onResize = (w, h) => { cam.right = w; cam.bottom = -h; cam.updateProjectionMatrix(); };
+  const fx = blobFx = mount(document.body, { cls: 'bg3d-canvas', fixed: true }), { scene, renderer } = fx;
+  const cam = fx.camera = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const raw = c => { const h = hex(c); /* colours go to the screen as written (sRGB): no lighting or colour conversion */ return new T.Vector3(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255); };
+  const U = { uB: { value: Array.from({ length: MAXB }, () => new T.Vector3()) }, uV: { value: Array.from({ length: MAXB }, () => new T.Vector2()) }, uS: { value: Array.from({ length: MAXB }, () => new T.Vector2()) },
+    uC: { value: Array.from({ length: MAXB }, () => new T.Vector3()) }, uPR: { value: 1 }, uT: { value: 0 }, uInk: { value: raw(INK) } };
+  scene.add(new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ uniforms: U, fragmentShader: BLOB_FRAG, vertexShader: 'void main() { gl_Position = vec4(position.xy, 0., 1.); }', transparent: true, depthTest: false })));
   const W = () => fx.size.w, H = () => fx.size.h, small = () => Math.min(W(), H()) < 700;
-  const ball = new T.SphereGeometry(1, 40, 28), eyeW = new T.SphereGeometry(1, 20, 14), white = new T.MeshBasicMaterial({ color: '#FFFFFF' }), black = new T.MeshBasicMaterial({ color: INK });
   const cols = ['--map', '--num', '--face', '--dahi', '--kbq'].map(css);
-  const list = cols.slice(0, small() ? 4 : 5).map((c, i) => {
-    const g = new T.Group(), body = ink(new T.Mesh(ball, toon(c)), .045); g.add(body);
-    const eyes = [-1, 1].map(sx => { const e = new T.Mesh(eyeW, white), p = new T.Mesh(eyeW, black); e.add(p); p.scale.setScalar(.55); p.position.z = .55; e.userData.sx = sx; g.add(e); return e; });
-    scene.add(g); const a = Math.random() * Math.PI * 2;
-    return { g, body, eyes, x: W() * (.15 + .7 * Math.random()), y: H() * (.15 + .7 * Math.random()), vx: Math.cos(a) * 50, vy: Math.sin(a) * 50,
-      sx: 0, svx: 0, sy: 0, svy: 0, ph: Math.random() * 6, wob: Math.random() * 6, grow: 0, hop: 0, i };
-  });
-  const R = b => (small() ? 34 : 52) * (1 + b.grow * .07); // radius in CSS px; each coin makes a blob a little bigger
-  // the coin they race for
-  const coin = ink(new T.Mesh(new T.CylinderGeometry(1, 1, .28, 32).rotateX(Math.PI / 2), toon('#F0B43C')), .08); scene.add(coin);
-  const C = { x: 0, y: 0, on: false, at: 2, pop: 0 };
+  const list = cols.slice(0, small() ? 4 : 5).map((c, i) => { const a = Math.random() * Math.PI * 2;
+    U.uC.value[i].copy(raw(c)); return { x: W() * (.15 + .7 * Math.random()), y: H() * (.15 + .7 * Math.random()), vx: Math.cos(a) * 45, vy: Math.sin(a) * 45, sx: 0, svx: 0, sy: 0, svy: 0, ph: Math.random() * 6, grow: 0, i }; });
+  const R = b => (small() ? 11 : 16) * (1 + b.grow * .1); // radius in CSS px; each drop soaked up makes a blob a little bigger for a while
+  const G = list.length; U.uC.value[G].copy(raw('#F0B43C')); // the gold drop they race for
+  const C = { x: 0, y: 0, r: 0, on: false, at: 2.5, by: null };
   let lastY = scrollY, kick = 0; const onScroll = () => { kick += scrollY - lastY; lastY = scrollY; };
   addEventListener('scroll', onScroll, { passive: true }); const stop = fx.stop; fx.stop = () => { removeEventListener('scroll', onScroll); stop(); };
   fx.update = (t, dt) => {
-    const w = W(), h = H(), push = Math.max(-500, Math.min(500, kick)) * 1.1; kick = 0; // scrolling nudges everyone the other way, then they bounce back
-    if (!C.on && t > C.at) Object.assign(C, { on: true, x: w * (.15 + .7 * Math.random()), y: h * (.2 + .6 * Math.random()), pop: 0 });
+    const w = W(), h = H(), push = Math.max(-500, Math.min(500, kick)) * 1.1; kick = 0; // scrolling pushes everyone the other way; they bounce and settle
+    U.uT.value = t; U.uPR.value = renderer.getPixelRatio();
+    if (!C.on && !C.by && t > C.at) Object.assign(C, { on: true, x: w * (.15 + .7 * Math.random()), y: h * (.2 + .6 * Math.random()), r: 0 });
     for (const b of list) {
       const r = R(b); b.vy -= push;
-      // wander: a slow turn, plus a gentle pull toward the coin
-      const turn = Math.sin(t * .35 + b.ph) * .35 * dt, cs = Math.cos(turn), sn = Math.sin(turn); [b.vx, b.vy] = [b.vx * cs - b.vy * sn, b.vx * sn + b.vy * cs];
-      if (C.on) { const dx = C.x - b.x, dy = C.y - b.y, d = Math.hypot(dx, dy) || 1; b.vx += dx / d * 14 * dt; b.vy += dy / d * 14 * dt; }
-      const sp = Math.hypot(b.vx, b.vy) || 1, want = C.on ? 70 : 50; const k = 1 + (want / sp - 1) * Math.min(1, dt * .8); b.vx *= k; b.vy *= k; // drift back to an easy pace
+      const turn = Math.sin(t * .3 + b.ph) * .3 * dt, cs = Math.cos(turn), sn = Math.sin(turn); [b.vx, b.vy] = [b.vx * cs - b.vy * sn, b.vx * sn + b.vy * cs]; // lazy wander
+      if (C.on) { const dx = C.x - b.x, dy = C.y - b.y, d = Math.hypot(dx, dy) || 1; b.vx += dx / d * 12 * dt; b.vy += dy / d * 12 * dt; }
+      const sp = Math.hypot(b.vx, b.vy) || 1, want = C.on ? 60 : 42, k = 1 + (want / sp - 1) * Math.min(1, dt * .7); b.vx *= k; b.vy *= k; // thick liquid: always eases back to a slow pace
       b.x += b.vx * dt; b.y += b.vy * dt;
-      // screen edges: bounce and squash
-      if (b.x < r) { b.x = r; b.vx = Math.abs(b.vx); b.svx -= Math.min(4, b.vx / 60); } else if (b.x > w - r) { b.x = w - r; b.vx = -Math.abs(b.vx); b.svx -= Math.min(4, -b.vx / 60); }
-      if (b.y < r) { b.y = r; b.vy = Math.abs(b.vy) * .9; b.svy -= Math.min(4, b.vy / 60); } else if (b.y > h - r) { b.y = h - r; b.vy = -Math.abs(b.vy) * .9; b.svy -= Math.min(4, -b.vy / 60); }
-      if (C.on && Math.hypot(C.x - b.x, C.y - b.y) < r + 16) { C.on = false; C.at = t + 3 + Math.random() * 3; C.pop = 1; C.px = C.x; C.py = C.y; b.grow = Math.min(4, b.grow + 1); b.hop = 1; }
-      b.grow = Math.max(0, b.grow - dt * .05); b.hop = Math.max(0, b.hop - dt * 1.8);
+      if (b.x < r) { b.x = r; b.vx = Math.abs(b.vx) * .8; b.svx += Math.min(3, b.vx / 50); } else if (b.x > w - r) { b.x = w - r; b.vx = -Math.abs(b.vx) * .8; b.svx += Math.min(3, -b.vx / 50); }
+      if (b.y < r) { b.y = r; b.vy = Math.abs(b.vy) * .75; b.svy += Math.min(3, b.vy / 50); } else if (b.y > h - r) { b.y = h - r; b.vy = -Math.abs(b.vy) * .75; b.svy += Math.min(3, -b.vy / 50); }
+      if (C.on && Math.hypot(C.x - b.x, C.y - b.y) < r + C.r) { C.on = false; C.by = b; b.grow = Math.min(4, b.grow + 1); }
+      b.grow = Math.max(0, b.grow - dt * .04);
     }
-    // blobs nudge each other apart
-    for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) { const a = list[i], c = list[j], dx = c.x - a.x, dy = c.y - a.y, d = Math.hypot(dx, dy) || 1, m = R(a) + R(c);
-      if (d < m) { const nx = dx / d, ny = dy / d, o = (m - d) / 2; a.x -= nx * o; a.y -= ny * o; c.x += nx * o; c.y += ny * o;
-        const rel = (c.vx - a.vx) * nx + (c.vy - a.vy) * ny; if (rel < 0) { a.vx += rel * nx; a.vy += rel * ny; c.vx -= rel * nx; c.vy -= rel * ny; a.svx -= .8; c.svx -= .8; } } }
-    for (const b of list) {
-      for (const s of ['x', 'y']) { const v = 'sv' + s, q = 's' + s; b[v] += (-60 * b[q] - 7 * b[v]) * dt; b[q] += b[v] * dt; } // squash springs
-      const r = R(b), breathe = Math.sin(t * 1.4 + b.wob) * .035, hop = Math.sin(b.hop * Math.PI) * .25;
-      b.g.position.set(b.x, -b.y + hop * r, 0); b.g.scale.set(r * (1 + b.sx * .18 + breathe - b.sy * .1 + hop * .1), r * (1 + b.sy * .18 - breathe - b.sx * .1 + hop * .15), r);
-      const lx = (b.vx / 90), ly = -(b.vy / 90); // eyes look where the blob is heading
-      for (const e of b.eyes) { e.scale.setScalar(.2); e.position.set(e.userData.sx * .32, .2, .86); e.children[0].position.set(Math.max(-.4, Math.min(.4, lx)), Math.max(-.4, Math.min(.4, ly)), .6); }
-    }
-    coin.visible = C.on || C.pop > 0;
-    if (C.on) { const s = (small() ? 13 : 18) * Math.min(1, (t - C.at) * 3); coin.position.set(C.x, -C.y + Math.sin(t * 2) * 5, 0); coin.scale.setScalar(Math.max(.01, s)); coin.rotation.y = t * 2; }
-    else if (C.pop > 0) { C.pop = Math.max(0, C.pop - dt * 3); coin.position.set(C.px, -C.py + (1 - C.pop) * 30, 0); coin.scale.setScalar((small() ? 13 : 18) * (1 + (1 - C.pop)) * C.pop); }
+    // when two blobs meet they sink into each other a little (soft push), so they merge and pull apart like goo
+    for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) { const a = list[i], c = list[j], dx = c.x - a.x, dy = c.y - a.y, d = Math.hypot(dx, dy) || 1, m = (R(a) + R(c)) * .9;
+      if (d < m) { const f = (m - d) * 2.2 * dt * 60 * .2, nx = dx / d, ny = dy / d; a.vx -= nx * f; a.vy -= ny * f; c.vx += nx * f; c.vy += ny * f; } }
+    list.forEach((b, i) => { for (const s of ['x', 'y']) { const v = 'sv' + s, q = 's' + s; b[v] += (-40 * b[q] - 6 * b[v]) * dt; b[q] += b[v] * dt; } // squash springs, slow and gooey
+      U.uB.value[i].set(b.x, h - b.y, R(b)); U.uV.value[i].set(b.vx, -b.vy); U.uS.value[i].set(Math.max(-.4, Math.min(.4, -b.sx * .25)), Math.max(-.4, Math.min(.4, -b.sy * .25))); });
+    // gold drop: grows in, bobs, then gets soaked up by whoever reaches it
+    if (C.on) C.r = Math.min(8, C.r + dt * 16);
+    else if (C.by) { C.x += (C.by.x - C.x) * Math.min(1, dt * 6); C.y += (C.by.y - C.y) * Math.min(1, dt * 6); C.r = Math.max(0, C.r - dt * 14); if (!C.r) { C.by = null; C.at = t + 3 + Math.random() * 3; } }
+    U.uB.value[G].set(C.x, h - C.y + (C.on ? Math.sin(t * 2) * 3 : 0), C.r); U.uV.value[G].set(0, 0);
   };
 }
 

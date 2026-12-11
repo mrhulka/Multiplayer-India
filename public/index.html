@@ -74,15 +74,9 @@ const joinUrl = code => `${location.origin}/?room=${code}${me.user ? '&by=' + en
 const inviteText = code => me.user ? `${me.user} has invited you to play Lock It! Room ${code}:` : `Join our Lock It game! Room ${code}:`;
 
 // ---------- entry: name first, then create or join ----------
-const DOODLES = `<i class="confetti-dots"></i>
-  <span class="doodle d1"><svg viewBox="0 0 64 64"><path d="M32 6v16M32 42v16M6 32h16M42 32h16M14 14l10 10M40 40l10 10M50 14 40 24M24 40 14 50"/></svg></span>
-  <span class="doodle d2"><svg viewBox="0 0 90 40"><path d="M4 30c10-22 18-22 22 0s14 22 22 0 16-22 22 0 12 10 16 0"/></svg></span>
-  <span class="doodle d3"><svg viewBox="0 0 40 40"><path d="M20 3l5 11 12 2-9 8 2 12-10-6-10 6 2-12-9-8 12-2z"/></svg></span>
-  <span class="doodle d4"><svg viewBox="0 0 46 46"><path d="M10 34c-4-14 6-28 20-24s14 22 2 24-12-12-2-12"/></svg></span>`;
-const STICKERS = `<div class="stickers" aria-hidden="true">${DOODLES}${['map', 'num', 'face', 'dahi'].map(g => `<div class="stk g-${g}">${GLYPH[g]}</div>`).join('')}<span class="tag t1">${CHECK}Locked in!</span><span class="tag t2">+1000</span></div>`;
 const heroCopy = (inner, who) => `<section class="hero"><div class="stack hero-copy rise">${who ? `<span class="greet">Hey, ${esc(who)}!</span>
   <h1 class="display-xl">Who’s<br>in?</h1>` : `<span class="eyebrow">8 games · zero downloads · plenty of shouting</span>
-  <h1 class="display-xl">Phones out.<br>Game on.</h1>`}<p class="lede">Guess the year, find the city, name the star. Everyone answers on their own phone, and the closest guess takes the points.</p>${inner}</div>${STICKERS}</section>`;
+  <h1 class="display-xl">Phones out.<br>Game on.</h1>`}<p class="lede">Guess the year, find the city, name the star. Everyone answers on their own phone, and the closest guess takes the points.</p>${inner}</div></section>`;
 function nameScreen() {
   document.body.className = 'web';
   // a unique username is required before joining or hosting; the PIN lets the same person sign in on another device
