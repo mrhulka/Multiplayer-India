@@ -543,3 +543,12 @@ body.tv .rack b { width: clamp(56px, 6vw, 96px); font-size: clamp(32px, 3.2vw, 5
 /* host's remove-player button on chips and leaderboard rows */
 .kick { all: unset; cursor: pointer; width: 24px; height: 24px; margin-left: 4px; display: grid; place-items: center; border-radius: 50%; font: 700 16px/1 Inter, sans-serif; color: inherit; opacity: .55; flex-shrink: 0; }
 .kick:hover, .kick:focus-visible { opacity: 1; background: var(--map); color: #fff; }
+/* 3D layers (fx3d.js): canvases sit over their 2D twin, which stays in the page underneath */
+.stickers.is3d > :not(canvas) { visibility: hidden; }
+.fx3d { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: manipulation; }
+.map.is3d, .swatches.is3d { position: relative; overflow: hidden; }
+.map.is3d { background: #CFE3EE; }
+.swatches.is3d { background: transparent; } .swatches.is3d b { opacity: 0 !important; box-shadow: none !important; }
+.podium3d { position: relative; height: clamp(320px, 52vh, 560px); margin-inline: -16px; }
+body.tv .podium3d { height: min(62vh, 620px); }
+.sr-only { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
