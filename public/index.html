@@ -278,7 +278,7 @@ const introPost = on => S?.phase === 'brief' && post('intro', isTv() ? { room: m
 const watchIntro = g => { if (S?.phase === 'brief' && !isTv()) introPost(true); playIntro(g, () => introPost(false)); };
 function playIntro(g, done = () => {}) {
   closeIntro(); const o = introEl = document.createElement('div'); o.className = 'intro'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', `${GAMES[g].name} intro`);
-  o.innerHTML = `<div class="intro-bar">${gname({ game: g })}<button class="small" data-skip>Skip intro</button></div><video src="/intro/${g}.mp4" playsinline controls preload="auto"></video><button class="small ghost intro-sound" hidden>🔊 Tap for sound</button>`;
+  o.innerHTML = `<div class="intro-bar">${gname({ game: g })}<button class="small" data-skip>Skip intro</button></div><video src="/intro/${g}.mp4" playsinline preload="auto"></video><button class="small ghost intro-sound" hidden>🔊 Tap for sound</button>`;
   document.body.append(o);
   const v = o.querySelector('video'), sound = o.querySelector('.intro-sound'), end = () => { if (introEl !== o) return; closeIntro(); done(); };
   v.onended = end; v.onerror = end; o.querySelector('[data-skip]').onclick = end; o.onkeydown = e => e.key === 'Escape' && end();
