@@ -56,7 +56,7 @@ const U = (n, device = n) => { T.set(n.toLowerCase(), { key: n.toLowerCase(), na
     for (const full of q.full ? [false, true] : [false]) assert(fs.existsSync(__dirname + g.photo(q, full)), 'missing picture for ' + q.name); }
   const { code, token } = g.call('room', { play: 'tv', ...U('LH') }), a = g.call('join', { room: code, ...U('LA') }), b = g.call('join', { room: code, ...U('LB') });
   const r = getRoom(code); let snap; r.clients.add({ write: d => { if (d.startsWith('data:')) snap = JSON.parse(d.slice(5)); } }); for (const p of [a, b]) r.clients.add({ pid: p.id, write() {} }); // both phones connected
-  g.call('start', { room: code, token, game: 'logo' }); const name = r.q.name, letters = name.replace(/[^\p{L}\p{N}]/gu, '').length;
+  g.call('start', { room: code, token, game: 'logo' }); g.call('go', { room: code, token }); const name = r.q.name, letters = name.replace(/[^\p{L}\p{N}]/gu, '').length;
   assert.strictEqual(snap.blanks.split('_').length - 1, letters); assert(!JSON.stringify(snap).toLowerCase().includes(name.toLowerCase().replace(/[^a-z0-9]+/g, '')), 'the name leaks before the reveal');
   g.call('answer', { room: code, id: a.id, secret: a.secret, guess: name.toUpperCase() }); g.call('answer', { room: code, id: b.id, secret: b.secret, guess: 'qqqq' });
   assert.strictEqual(snap.phase, 'reveal'); assert.strictEqual(snap.reveal.name, name);
@@ -68,7 +68,7 @@ const U = (n, device = n) => { T.set(n.toLowerCase(), { key: n.toLowerCase(), na
   const play = (names, teams) => { const { code, token } = g.call('room', { play: 'tv', ...U('W' + names[0]) }), ps = names.map(n => g.call('join', { room: code, ...U(n) }));
     const r = getRoom(code); let snap; r.clients.add({ write: d => { if (d.startsWith('data:')) snap = JSON.parse(d.slice(5)); } });
     if (teams && names.length < 4) return assert.throws(() => g.call('start', { room: code, token, game: 'word', teams }), /4 players/);
-    g.call('start', { room: code, token, game: 'word', rounds: 3, teams }); const word = r.q[0], say = (p, w) => g.call('answer', { room: code, id: p.id, secret: p.secret, guess: w });
+    g.call('start', { room: code, token, game: 'word', rounds: 3, teams }); g.call('go', { room: code, token }); const word = r.q[0], say = (p, w) => g.call('answer', { room: code, id: p.id, secret: p.secret, guess: w });
     assert.strictEqual(snap.letters.length, 4); assert.notStrictEqual(snap.letters.join('').toLowerCase(), word); assert(!JSON.stringify(snap).toLowerCase().includes(word), 'the word leaks');
     assert.deepStrictEqual(say(ps[0], word.toUpperCase()), { word, points: 500 }, 'all 4 letters: 200 + 300');
     assert.throws(() => say(ps[0], word), /already/); assert.throws(() => say(ps[0], 'zzzz'), /letters/); assert.throws(() => say(ps[0], 'ab'), /too short/);
@@ -85,7 +85,7 @@ const U = (n, device = n) => { T.set(n.toLowerCase(), { key: n.toLowerCase(), na
 { const g = require('./game'), d = g.deal('rang', 5); assert.deepStrictEqual(d.map(q => q.cols), [4, 5, 6, 7, 8]); assert(d.every(q => q.tiles.length === q.cols ** 2 && q.targets.length >= 3));
   const { code, token } = g.call('room', { play: 'tv', ...U('RHost') }), ps = ['R1', 'R2', 'R3'].map(n => g.call('join', { room: code, ...U(n) })), r = getRoom(code);
   let snap; r.clients.add({ write: x => { if (x.startsWith('data:')) snap = JSON.parse(x.slice(5)); } }); ps.forEach(p => r.clients.add({ pid: p.id, write() {} }));
-  g.call('start', { room: code, token, game: 'rang', rounds: 3 }); const T = r.q.targets, wrong = r.q.tiles.findIndex((_, k) => !T.includes(k)), say = (p, guess) => g.call('answer', { room: code, id: p.id, secret: p.secret, guess });
+  g.call('start', { room: code, token, game: 'rang', rounds: 3 }); g.call('go', { room: code, token }); const T = r.q.targets, wrong = r.q.tiles.findIndex((_, k) => !T.includes(k)), say = (p, guess) => g.call('answer', { room: code, id: p.id, secret: p.secret, guess });
   assert.strictEqual(snap.tiles.length, 16); assert.strictEqual(snap.count, T.length); assert(!('targets' in snap) && !snap.reveal, 'targets leak');
   assert.throws(() => say(ps[0], []), /bad guess/); assert.throws(() => say(ps[0], [99]), /bad guess/);
   say(ps[0], T); say(ps[1], [...T.slice(1), wrong]); say(ps[2], [wrong]); clearTimeout(r.timer);
@@ -98,6 +98,20 @@ const U = (n, device = n) => { T.set(n.toLowerCase(), { key: n.toLowerCase(), na
   assert.throws(() => g.call('kick', { room: code, token: 'nope', pid: a.id }), /not host/);
   g.call('kick', { room: code, token, pid: a.id }); assert(!r.players[a.id] && r.players[b.id]); assert(got.some(d => d.startsWith('event: kicked')));
   assert.throws(() => g.call('join', { room: code, ...U('K1') }), /kicked/); }
+
+// every game opens with a get-ready screen; a first-timer watching the intro holds round 1 until they finish or skip
+{ const g = require('./game'), { code, token } = g.call('room', { play: 'online', ...U('IH') }), [a, b] = ['I1', 'I2'].map(n => g.call('join', { room: code, ...U(n) })), r = getRoom(code);
+  g.call('start', { room: code, token, game: 'rang' }); assert.strictEqual(r.phase, 'brief');
+  assert.throws(() => g.call('intro', { room: code, id: a.id, secret: 'nope', on: true }), /not now/);
+  g.call('intro', { room: code, id: a.id, secret: a.secret, on: true }); g.call('intro', { room: code, id: b.id, secret: b.secret, on: true });
+  clearTimeout(r.timer); g.briefDone(r); assert.strictEqual(r.phase, 'brief', 'time is up but two are still watching'); clearTimeout(r.timer);
+  g.call('intro', { room: code, id: a.id, secret: a.secret, on: false }); assert.strictEqual(r.phase, 'brief'); clearTimeout(r.timer);
+  g.call('intro', { room: code, id: b.id, secret: b.secret, on: false }); assert.strictEqual(r.phase, 'question', 'last one skips: round 1 starts'); clearTimeout(r.timer);
+  g.call('start', { room: code, token, game: 'rang' }); g.call('intro', { room: code, id: a.id, secret: a.secret, on: true }); clearTimeout(r.timer); g.briefDone(r); clearTimeout(r.timer);
+  g.call('kick', { room: code, token, pid: a.id }); assert.strictEqual(r.phase, 'question', 'kicking the only watcher starts the game'); clearTimeout(r.timer);
+  g.call('start', { room: code, token, game: 'rang' }); g.call('intro', { room: code, id: b.id, secret: b.secret, on: 'tv' }); clearTimeout(r.timer); g.briefDone(r); clearTimeout(r.timer);
+  g.call('intro', { room: code, token, on: false }); assert.strictEqual(r.phase, 'question', 'the TV finished the intro for everyone'); clearTimeout(r.timer); }
+
 
 // finishing a game logs who played and who won (ties at the top all win); a player's totals add up
 { const g = require('./game'), seen = []; g.useLog(e => seen.push(e));

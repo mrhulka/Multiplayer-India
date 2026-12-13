@@ -6,7 +6,8 @@ const slug = n => n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, 
 // Brand Baaja logos are photos/l-<hid(logo)>.png (lettering erased); full = the untouched logo, shown on the reveal
 const hid = s => { let h = 2166136261; for (const c of s + ':lockit') h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0).toString(36); }; // file names that don't spell the brand
 const photo = (q, full) => q?.logo ? `/photos/l-${hid(q.logo)}${full && q.full ? '-full' : ''}.png` : q?.img ? `/photos/${slug(q.name)}.jpg` : undefined;
-const BRIEF = 20000; // AtaaPataa: how-to-play screen before the first question (host can skip)
+const BRIEF = 20000, READY = 6000, INTRO_CAP = 180000; // before round 1: AtaaPataa's how-to-play (20s), the other games a short get-ready screen;
+// a first-timer's intro video holds it until they finish or skip, up to 3 min (the host can always skip)
 const ROUNDS = 8, MIN_ROUNDS = 3, MAX_ROUNDS = 20, EXACT_BONUS = 200, MIN_R = 25, MAX_R = 1000;
 // per game: ms to answer, ms the results stay up before the next question
 const CFG = { map: { ask: 25000, reveal: 5000 }, num: { ask: 25000, reveal: 5000 }, face: { ask: 25000, reveal: 5000 }, dahi: { ask: 30000, reveal: 5000 }, kbq: { ask: 30000, reveal: 5000 }, logo: { ask: 25000, reveal: 5000 }, word: { ask: 75000, reveal: 9000 }, rang: { ask: 25000, reveal: 6000 } };
@@ -116,7 +117,7 @@ const cfg = r => CFG[r.game] || CFG.map;
 const pub = r => ({ v: r.v = (r.v || 0) + 1, now: Date.now(), code: r.code, play: r.play, host: r.host, secs: cfg(r).ask / 1000, phase: r.phase, game: r.game, mode: r.mode, round: r.round, total: r.rounds || ROUNDS, endsAt: r.endsAt,
   prompt: r.q && (r.game === 'rang' ? `Tap every ${r.q.name.toLowerCase()} tile` : r.game === 'word' ? 'Make words from these letters' : r.game === 'logo' ? 'Whose logo is this?' : r.game === 'face' ? r.q[1] : r.q.name ?? r.q[0]), blanks: r.game === 'logo' && r.q ? blanks(r.q.name) : undefined, letters: r.game === 'word' && r.q ? r.rack : undefined, tiles: r.game === 'rang' && r.q ? r.q.tiles : undefined, cols: r.q?.cols, count: r.q?.targets?.length, options: mcq(r.game) && r.phase === 'question' ? r.opts : undefined,
   img: photo(r.q), photoOnly: !!(r.q?.wiki && r.q?.img), next: r.phase === 'reveal' ? photo(r.deck?.[r.round]) : undefined, unit: r.game === 'num' ? r.q?.[2] : undefined,
-  players: Object.entries(r.players).map(([id, p]) => ({ id, name: p.name, score: p.score, answered: id in r.answers, team: r.teams ? TEAMS[p.team] || `Team ${p.team + 1}` : undefined })),
+  due: r.phase === 'brief' && r.briefDue || undefined, players: Object.entries(r.players).map(([id, p]) => ({ id, name: p.name, score: p.score, answered: id in r.answers, watching: r.phase === 'brief' && p.watching || undefined, team: r.teams ? TEAMS[p.team] || `Team ${p.team + 1}` : undefined })),
   reveal: r.reveal });
 const send = r => { const d = `data: ${JSON.stringify(pub(r))}\n\n`; r.clients.forEach(c => c.write(d)); };
 
@@ -127,6 +128,12 @@ function logResults(r) {
 }
 // a player's own totals for their home screen
 const myStats = events => ({ played: events.filter(e => e.kind === 'played').length, won: events.filter(e => e.kind === 'played' && e.n).length, rooms: events.filter(e => e.kind === 'room').length });
+// get-ready time is up: start, unless someone is still watching their intro (then wait for them, up to the cap)
+function briefDone(r) {
+  if (r.phase !== 'brief') return;
+  if (Date.now() < r.briefCap && Object.values(r.players).some(p => p.watching)) { r.briefDue = true; r.timer = setTimeout(() => briefDone(r), r.briefCap - Date.now()); return send(r); }
+  ask(r);
+}
 function ask(r) {
   if (r.round >= r.rounds) { r.phase = 'final'; r.q = null; logResults(r); return send(r); }
   r.q = r.deck[r.round++]; if (r.game !== 'rang') markSeen(r.game, r.q); r.answers = {}; r.reveal = null; r.phase = 'question'; r.askedAt = Date.now(); r.endsAt = r.askedAt + cfg(r).ask;
@@ -203,15 +210,21 @@ const api = {
     r.rounds = Math.min(MAX_ROUNDS, Math.max(MIN_ROUNDS, Math.round(+b.rounds) || ROUNDS));
     r.game = b.game; r.round = 0; r.deck = deal(b.game, r.rounds);
     for (const p of Object.values(r.players)) p.score = 0;
-    if (r.game === 'map') { clearTimeout(r.timer); Object.assign(r, { phase: 'brief', q: null, reveal: null, endsAt: Date.now() + BRIEF }); send(r); r.timer = setTimeout(() => ask(r), BRIEF); } else ask(r);
+    const wait = r.game === 'map' ? BRIEF : READY; clearTimeout(r.timer); for (const p of Object.values(r.players)) p.watching = false;
+    Object.assign(r, { phase: 'brief', q: null, reveal: null, endsAt: Date.now() + wait, briefCap: Date.now() + INTRO_CAP, briefDue: false }); send(r); r.timer = setTimeout(() => briefDone(r), wait);
     record({ t: Date.now(), kind: 'game', device: r.hostDevice || '', name: r.host, room: r.code, game: r.game, n: Object.keys(r.players).length }); return {}; },
   // host removes a player: their screens are told, and that username can't rejoin this room
   kick(r, b) { host(r, b); const p = r.players[b.pid]; if (!p) throw 'no player'; if (r.play === 'online' && ukey(p.name) === ukey(r.host)) throw 'not yourself';
     (r.banned ||= new Set()).add(ukey(p.name)); delete r.players[b.pid]; delete r.answers[b.pid];
     r.clients.forEach(c => { if (c.pid === b.pid) { c.write('event: kicked\ndata: {}\n\n'); r.clients.delete(c); } });
-    if (r.phase === 'question' && r.game !== 'word' && allIn(r)) reveal(r); else send(r); return {}; },
+    if (r.phase === 'question' && r.game !== 'word' && allIn(r)) reveal(r); else if (r.phase === 'brief' && r.briefDue) { clearTimeout(r.timer); briefDone(r); } else send(r); return {}; },
   // host closes the room: every screen is told, then the room is gone (rejoining it finds nothing)
   end(r, b) { host(r, b); clearTimeout(r.timer); r.clients.forEach(c => c.write('event: end\ndata: {}\n\n')); delete rooms[r.code]; return {}; },
+  // intro video: a phone says it started/stopped watching; the TV (host token) says it finished playing it for the whole room
+  intro(r, b) { if (r.phase !== 'brief') return {};
+    if (b.token) { host(r, b); if (!b.on) for (const p of Object.values(r.players)) if (p.watching === 'tv') p.watching = false; }
+    else { const p = r.players[b.id]; if (!p || p.secret !== b.secret) throw 'not now'; p.watching = b.on === 'tv' ? 'tv' : !!b.on; } // 'tv': same-room first-timer, the big screen plays it for them
+    if (r.briefDue) { clearTimeout(r.timer); briefDone(r); } else send(r); return {}; },
   go(r, b) { host(r, b); if (r.phase === 'brief') { clearTimeout(r.timer); ask(r); } return {}; }, // skip the briefing
   lobby(r, b) { host(r, b); clearTimeout(r.timer); Object.assign(r, { phase: 'lobby', q: null, reveal: null, answers: {}, round: 0 }); send(r); return {}; },
   answer(r, b) { if (r.phase !== 'question' || r.players[b.id]?.secret !== b.secret) throw 'not now';
@@ -282,4 +295,4 @@ const adminLogout = t => sessions.delete(t);
 // heartbeat: keeps idle streams open through proxies, and lets devices notice a dead stream and reconnect
 const ping = () => Object.values(rooms).forEach(r => r.clients.forEach(c => c.write(`event: ping\ndata: ${Date.now()}\n\n`)));
 
-module.exports = { reveal, photo, claimUser, userOf, useUsers, logResults, myStats, stats, useLog, adminLogin, adminOk, adminLogout, sha256, api, live, quizPoints, spellPoints, slug, call, getRoom, snapshot, ping, useSeen, km, rankPoints, circlePoints, deal, markSeen, ROUNDS };
+module.exports = { briefDone, reveal, photo, claimUser, userOf, useUsers, logResults, myStats, stats, useLog, adminLogin, adminOk, adminLogout, sha256, api, live, quizPoints, spellPoints, slug, call, getRoom, snapshot, ping, useSeen, km, rankPoints, circlePoints, deal, markSeen, ROUNDS };

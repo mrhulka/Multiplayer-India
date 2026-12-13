@@ -42,10 +42,11 @@ const server = http.createServer((req, res) => {
     let body = ''; req.on('data', d => { body += d; if (body.length > 4096) req.destroy(); });
     return req.on('end', () => { try { json(200, game.call(u.pathname.slice(5), JSON.parse(body || '{}'))); } catch (e) { json(400, { error: String(e) }); } });
   }
+  if (u.pathname === '/intro/list.json') return fs.readdir(path.join(__dirname, 'public/intro'), (e, l) => json(200, (l || []).filter(f => f.endsWith('.mp4')).map(f => f.slice(0, -4))));
   const pub = u.pathname.startsWith('/photos/') ? __dirname : path.join(__dirname, 'public');
   const file = path.join(pub, ['/', '/play'].includes(u.pathname) ? 'index.html' : u.pathname === '/admin' ? 'admin.html' : u.pathname === '/tv' ? 'lock-it-tv.apk' : path.normalize(u.pathname));
   if (!file.startsWith(pub)) return json(403, {});
-  fs.readFile(file, (e, d) => e ? json(404, {}) : (res.writeHead(200, { 'content-type': { html: 'text/html', css: 'text/css', json: 'application/json', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', js: 'application/javascript', apk: 'application/vnd.android.package-archive' }[file.split('.').pop()] || 'text/plain' }), res.end(d)));
+  fs.readFile(file, (e, d) => e ? json(404, {}) : (res.writeHead(200, { 'content-type': { html: 'text/html', css: 'text/css', json: 'application/json', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', js: 'application/javascript', apk: 'application/vnd.android.package-archive', mp4: 'video/mp4' }[file.split('.').pop()] || 'text/plain' }), res.end(d)));
 });
 setInterval(game.ping, 10000).unref();
 

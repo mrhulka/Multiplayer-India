@@ -99,11 +99,25 @@ function invitePage(url) {
     .replace(/(<meta property="og:description" content=")[^"]*/, `$1${desc}`)
     .replace(/(<meta name="description" content=")[^"]*/, `$1${desc}`);
 }
+// game intro videos live in KV (intro/<game>.mp4, up to 25 MB each); byte ranges so phones (Safari especially) can play and seek
+async function serveIntro(req, env, g) {
+  const buf = await env.PHOTOS.get(`intro/${g}.mp4`, { type: 'arrayBuffer', cacheTtl: 3600 });
+  if (!buf) return new Response('', { status: 404 });
+  const n = buf.byteLength, h = { 'content-type': 'video/mp4', 'accept-ranges': 'bytes', 'cache-control': 'public, max-age=86400' };
+  const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get('range') || '');
+  if (!m || (!m[1] && !m[2])) return new Response(buf, { headers: h });
+  const a = m[1] ? +m[1] : Math.max(0, n - +m[2]), b = m[1] && m[2] ? Math.min(+m[2], n - 1) : n - 1;
+  if (a >= n || a > b) return new Response('', { status: 416, headers: { 'content-range': `bytes */${n}` } });
+  return new Response(buf.slice(a, b + 1), { status: 206, headers: { ...h, 'content-range': `bytes ${a}-${b}/${n}` } });
+}
 const file = (body, type) => new Response(body, { headers: { 'content-type': type, 'cache-control': 'no-cache' } });
 export default {
   fetch(req, env, ctx) {
     const { pathname } = new URL(req.url);
     if (pathname.startsWith('/photos/')) return servePhoto(req, env, ctx, pathname.slice(8));
+    if (pathname === '/intro/list.json') return env.PHOTOS.list({ prefix: 'intro/' }).then(l => new Response(JSON.stringify(l.keys.map(k => k.name.slice(6, -4))), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=300' } }));
+    const intro = pathname.match(/^\/intro\/(map|num|face|dahi|kbq|logo|word|rang)\.mp4$/);
+    if (intro) return serveIntro(req, env, intro[1]);
     if (pathname.startsWith('/api/')) return env.HUB.get(env.HUB.idFromName('global-apac'), { locationHint: 'apac' }).fetch(req);
     if (pathname === '/logo.png' || pathname === '/icon.png' || pathname === '/favicon.ico') return new Response(pathname === '/logo.png' ? logo : icon, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=3600' } });
     const art = pathname.match(/^\/games\/(map|num|face|dahi|kbq|logo|word|rang)\.webp$/);
