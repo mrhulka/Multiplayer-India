@@ -146,6 +146,17 @@ for (const [game, key] of [['map', q => q.name], ['num', q => q[0]], ['face', q 
   for (let g = 0; g < games; g++) for (const q of deal(game)) { assert(!asked.has(key(q)), 'repeat: ' + key(q)); asked.add(key(q)); markSeen(game, q); }
   assert.strictEqual(deal(game).length, ROUNDS); // exhausted → fresh cycle
 }
+// streaks, awards, reactions and the host's skip
+{ const g = require('./game'), { code, token } = g.call('room', { play: 'tv', ...U('FHost') }), ps = ['F1', 'F2', 'F3'].map(n => g.call('join', { room: code, ...U(n) })), r = getRoom(code), got = [];
+  g.call('start', { room: code, token, game: 'kbq', rounds: 3 }); g.call('go', { room: code, token }); ps.forEach((p, i) => r.clients.add({ pid: p.id, write: d => i || got.push(d) }));
+  for (let n = 1; n <= 3; n++) { assert.strictEqual(r.round, n); assert(r.askedAt > Date.now(), 'the clock waits for the round card'); const ok = r.opts.indexOf(r.q[1]);
+    ps.forEach((p, i) => g.call('answer', { room: code, id: p.id, secret: p.secret, guess: i ? (ok + 1) % 4 : ok }));
+    assert.strictEqual(r.phase, 'reveal'); assert(r.endsAt > Date.now()); g.call('go', { room: code, token }); }
+  assert.strictEqual(r.phase, 'final'); clearTimeout(r.timer); const snap = JSON.parse(g.snapshot(r).split('data: ')[1]), aw = Object.fromEntries(snap.awards.map(a => [a.k, a]));
+  assert.deepStrictEqual([aw.exact.who, aw.exact.v, aw.streak.v], [['F1'], 3, 3]); assert.strictEqual(snap.players.find(p => p.name === 'F1').streak, 3); assert(!snap.players.find(p => p.name === 'F2').streak);
+  assert(!('fast' in aw), 'a three-way tie is nobody’s award');
+  const me = { room: code, id: ps[0].id, secret: ps[0].secret }; got.length = 0; g.call('react', { ...me, e: 2 }); g.call('react', { ...me, e: 2 }); assert.strictEqual(got.length, 1, 'reactions are rate limited');
+  assert(got[0].startsWith('event: react')); assert.throws(() => g.call('react', { ...me, e: '<b>' }), /bad emoji/); assert.throws(() => g.call('react', { ...me, secret: 'x', e: 1 }), /not now/); }
 console.log(`ok · ${Q.map.length} places · ${Q.num.length} Andaaza · ${Q.face.length} celebrities · ${Q.dahi.length} puzzles · ${Q.kbq.length} quiz (at 8 rounds: ${[Q.map, Q.num, Q.dahi].map(b => Math.floor(b.length / ROUNDS)).join(' / ')} / ${Math.floor(Q.face.filter(q => q.recent).length / Math.round(ROUNDS * 0.8))} games with no repeats; AtaaPataa / Andaaza / Dahi / Pehchaan Kaun)`);
 
 // creating a username, signing in again with the PIN, wrong PIN and taken names

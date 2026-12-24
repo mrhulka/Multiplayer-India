@@ -10,7 +10,8 @@ const BRIEF = 20000, READY = 6000, INTRO_CAP = 180000; // before round 1: AtaaPa
 // a first-timer's intro video holds it until they finish or skip, up to 3 min (the host can always skip)
 const ROUNDS = 8, MIN_ROUNDS = 3, MAX_ROUNDS = 20, EXACT_BONUS = 200, MIN_R = 25, MAX_R = 1000;
 // per game: ms to answer, ms the results stay up before the next question
-const CFG = { map: { ask: 25000, reveal: 5000 }, num: { ask: 25000, reveal: 5000 }, face: { ask: 25000, reveal: 5000 }, dahi: { ask: 30000, reveal: 5000 }, kbq: { ask: 30000, reveal: 5000 }, logo: { ask: 25000, reveal: 5000 }, word: { ask: 75000, reveal: 9000 }, rang: { ask: 25000, reveal: 6000 } };
+const LEAD = 1500; // the round card plays before the clock starts, so nobody loses answering time to it
+const CFG = { map: { ask: 25000, reveal: 9000 }, num: { ask: 25000, reveal: 7500 }, face: { ask: 25000, reveal: 7000 }, dahi: { ask: 30000, reveal: 7500 }, kbq: { ask: 30000, reveal: 7500 }, logo: { ask: 25000, reveal: 7000 }, word: { ask: 75000, reveal: 10000 }, rang: { ask: 25000, reveal: 7500 } }; // reveal: suspense, answer, points, then the leaderboard moves; the host can skip ahead
 const mcq = g => g === 'dahi' || g === 'kbq'; // four-option rounds: Dimaag Ka Dahi and Kaun Banega QuizPati
 const typed = g => g === 'face' || g === 'logo'; // spelled answers: Pehchaan Kaun and Brand Baaja
 const blanks = name => name.replace(/[\p{L}\p{N}]/gu, '_'); // Brand Baaja clue: one box per letter, spaces and & ' - kept
@@ -117,9 +118,22 @@ const cfg = r => CFG[r.game] || CFG.map;
 const pub = r => ({ v: r.v = (r.v || 0) + 1, now: Date.now(), code: r.code, play: r.play, host: r.host, secs: cfg(r).ask / 1000, phase: r.phase, game: r.game, mode: r.mode, round: r.round, total: r.rounds || ROUNDS, endsAt: r.endsAt,
   prompt: r.q && (r.game === 'rang' ? `Tap every ${r.q.name.toLowerCase()} tile` : r.game === 'word' ? 'Make words from these letters' : r.game === 'logo' ? 'Whose logo is this?' : r.game === 'face' ? r.q[1] : r.q.name ?? r.q[0]), blanks: r.game === 'logo' && r.q ? blanks(r.q.name) : undefined, letters: r.game === 'word' && r.q ? r.rack : undefined, tiles: r.game === 'rang' && r.q ? r.q.tiles : undefined, cols: r.q?.cols, count: r.q?.targets?.length, options: mcq(r.game) && r.phase === 'question' ? r.opts : undefined,
   img: photo(r.q), photoOnly: !!(r.q?.wiki && r.q?.img), next: r.phase === 'reveal' ? photo(r.deck?.[r.round]) : undefined, unit: r.game === 'num' ? r.q?.[2] : undefined,
-  due: r.phase === 'brief' && r.briefDue || undefined, players: Object.entries(r.players).map(([id, p]) => ({ id, name: p.name, score: p.score, answered: id in r.answers, watching: r.phase === 'brief' && p.watching || undefined, team: r.teams ? TEAMS[p.team] || `Team ${p.team + 1}` : undefined })),
-  reveal: r.reveal });
+  due: r.phase === 'brief' && r.briefDue || undefined, players: Object.entries(r.players).map(([id, p]) => ({ id, name: p.name, score: p.score, answered: id in r.answers, streak: p.st?.run > 1 ? p.st.run : undefined, watching: r.phase === 'brief' && p.watching || undefined, team: r.teams ? TEAMS[p.team] || `Team ${p.team + 1}` : undefined })),
+  reveal: r.reveal, awards: r.phase === 'final' ? awards(r) : undefined });
 const send = r => { const d = `data: ${JSON.stringify(pub(r))}\n\n`; r.clients.forEach(c => c.write(d)); };
+
+// per-game tallies behind the winner-screen awards and the streak flames
+const newStats = () => ({ run: 0, best: 0, exact: 0, top: 0, ms: 0, n: 0 });
+function tally(r) {
+  for (const [id, p] of Object.entries(r.players)) { const x = r.reveal.results.find(x => x.id === id), s = p.st ||= newStats(), pts = x?.points || 0;
+    s.run = pts >= 500 ? s.run + 1 : 0; s.best = Math.max(s.best, s.run); s.top = Math.max(s.top, pts); if (x?.exact) s.exact++; if (id in r.at) { s.ms += r.at[id]; s.n++; } }
+}
+// who truly holds each title; skipped when nobody earned it or more than two people tie for it
+function awards(r) {
+  const ps = Object.values(r.players).filter(p => p.st), pace = p => p.st.ms / p.st.n, often = p => p.st.n * 2 >= r.rounds;
+  const best = (k, f, ok) => { const l = ps.filter(ok), v = Math.max(...l.map(f)), who = l.filter(p => f(p) === v).map(p => p.name); return who.length && who.length < 3 ? [{ k, who, v: Math.abs(v) }] : []; };
+  return [...best('exact', p => p.st.exact, p => p.st.exact > 0), ...best('fast', p => -pace(p), often), ...best('streak', p => p.st.best, p => p.st.best > 1), ...best('top', p => p.st.top, p => p.st.top > 0), ...(ps.length > 2 ? best('slow', pace, often) : [])].slice(0, 4);
+}
 
 // one 'played' event per player when a game finishes; n = 1 for the winner(s) (top score, ties all win)
 function logResults(r) {
@@ -136,11 +150,11 @@ function briefDone(r) {
 }
 function ask(r) {
   if (r.round >= r.rounds) { r.phase = 'final'; r.q = null; logResults(r); return send(r); }
-  r.q = r.deck[r.round++]; if (r.game !== 'rang') markSeen(r.game, r.q); r.answers = {}; r.reveal = null; r.phase = 'question'; r.askedAt = Date.now(); r.endsAt = r.askedAt + cfg(r).ask;
+  r.q = r.deck[r.round++]; if (r.game !== 'rang') markSeen(r.game, r.q); r.answers = {}; r.at = {}; r.reveal = null; r.phase = 'question'; r.askedAt = Date.now() + LEAD; r.endsAt = r.askedAt + cfg(r).ask;
   r.mode = r.game === 'map' && r.round % 2 === 0 ? 'circle' : 'pin'; // alternate pin / circle rounds
   if (mcq(r.game)) r.opts = shuffle([r.q[1], ...r.q[2]]);
   if (r.game === 'word') do r.rack = shuffle([...r.q[0].toUpperCase()]); while (r.rack.join('') === r.q[0].toUpperCase()); // never hand over the word unjumbled
-  clearTimeout(r.timer); r.timer = setTimeout(() => reveal(r), cfg(r).ask + GRACE); send(r);
+  clearTimeout(r.timer); r.timer = setTimeout(() => reveal(r), LEAD + cfg(r).ask + GRACE); send(r);
 }
 function reveal(r) {
   clearTimeout(r.timer);
@@ -178,7 +192,7 @@ function reveal(r) {
     results: (extra.who || ids).map(id => ({ id, name: r.players[id].name, points: pts[id], err: errs[id],
       guess: game === 'word' ? r.answers[id]?.words || [] : game === 'rang' ? r.answers[id].pick : typed(game) ? r.answers[id].text : mcq(game) ? r.opts[r.answers[id].pick] : r.answers[id], ms: r.answers[id]?.ms, team: r.teams ? TEAMS[r.players[id].team] || `Team ${r.players[id].team + 1}` : undefined,
       exact: game === 'num' ? errs[id] === 0 : typed(game) || game === 'rang' ? extra.exactIds.includes(id) : mcq(game) ? r.answers[id].pick === extra.right : false })).sort((a, b) => b.points - a.points) };
-  r.phase = 'reveal'; send(r); r.timer = setTimeout(() => ask(r), cfg(r).reveal);
+  tally(r); r.phase = 'reveal'; r.endsAt = Date.now() + cfg(r).reveal; send(r); r.timer = setTimeout(() => ask(r), cfg(r).reveal);
 }
 
 const host = (r, b) => { if (b.token !== r.token) throw 'not host'; };
@@ -209,7 +223,7 @@ const api = {
     r.teams = b.game === 'word' && !!b.teams; ps.forEach((p, i) => p.team = r.teams ? i % nTeams : undefined);
     r.rounds = Math.min(MAX_ROUNDS, Math.max(MIN_ROUNDS, Math.round(+b.rounds) || ROUNDS));
     r.game = b.game; r.round = 0; r.deck = deal(b.game, r.rounds);
-    for (const p of Object.values(r.players)) p.score = 0;
+    for (const p of Object.values(r.players)) { p.score = 0; p.st = newStats(); }
     const wait = r.game === 'map' ? BRIEF : READY; clearTimeout(r.timer); for (const p of Object.values(r.players)) p.watching = false;
     Object.assign(r, { phase: 'brief', q: null, reveal: null, endsAt: Date.now() + wait, briefCap: Date.now() + INTRO_CAP, briefDue: false }); send(r); r.timer = setTimeout(() => briefDone(r), wait);
     record({ t: Date.now(), kind: 'game', device: r.hostDevice || '', name: r.host, room: r.code, game: r.game, n: Object.keys(r.players).length }); return {}; },
@@ -225,10 +239,14 @@ const api = {
     if (b.token) { host(r, b); if (!b.on) for (const p of Object.values(r.players)) if (p.watching === 'tv') p.watching = false; }
     else { const p = r.players[b.id]; if (!p || p.secret !== b.secret) throw 'not now'; p.watching = b.on === 'tv' ? 'tv' : !!b.on; } // 'tv': same-room first-timer, the big screen plays it for them
     if (r.briefDue) { clearTimeout(r.timer); briefDone(r); } else send(r); return {}; },
-  go(r, b) { host(r, b); if (r.phase === 'brief') { clearTimeout(r.timer); ask(r); } return {}; }, // skip the briefing
+  go(r, b) { host(r, b); if (r.phase === 'brief' || r.phase === 'reveal') { clearTimeout(r.timer); ask(r); } return {}; }, // skip the briefing, or go straight to the next question
+  // an emoji thrown at the big screen (or, online, at everyone); never touches the game state
+  react(r, b) { const p = r.players[b.id], now = Date.now(); if (!p || p.secret !== b.secret) throw 'not now';
+    if (!Number.isInteger(b.e) || b.e < 0 || b.e > 5) throw 'bad emoji'; if (now - (p.reacted || 0) < 200) return {}; p.reacted = now;
+    const d = `event: react\ndata: ${JSON.stringify({ e: b.e, id: b.id, name: p.name })}\n\n`; r.clients.forEach(c => c.write(d)); return {}; },
   lobby(r, b) { host(r, b); clearTimeout(r.timer); Object.assign(r, { phase: 'lobby', q: null, reveal: null, answers: {}, round: 0 }); send(r); return {}; },
   answer(r, b) { if (r.phase !== 'question' || r.players[b.id]?.secret !== b.secret) throw 'not now';
-    let g;
+    let g; const ms = Math.max(0, Date.now() - r.askedAt);
     if (r.game === 'word') { // one word at a time, checked on the spot; the round runs to the buzzer
       const w = String(b.guess ?? '').toLowerCase().replace(/[^a-z]/g, ''), rack = r.rack.join('').toLowerCase(), me = r.players[b.id];
       if (w.length < 3) throw 'too short'; if (!fits(w, rack)) throw 'letters'; if (!dict().has(w)) throw 'not a word';
@@ -236,15 +254,15 @@ const api = {
       if (r.teams && Object.entries(r.answers).some(([id, a]) => r.players[id].team === me.team && a.words.includes(w))) throw 'team has it';
       mine.words.push(w); send(r); return { word: w, points: wordPoints(w, rack) }; }
     if (r.game === 'rang') { const pick = [...new Set(Array.isArray(b.guess) ? b.guess.map(Number) : [])];
-      if (!pick.length || pick.length > r.q.tiles.length || !pick.every(k => Number.isInteger(k) && k >= 0 && k < r.q.tiles.length)) throw 'bad guess'; g = { pick, ms: Date.now() - r.askedAt }; }
-    else if (mcq(r.game)) { const pick = +b.guess; if (!Number.isInteger(pick) || pick < 0 || pick >= r.opts.length) throw 'bad guess'; g = { pick, ms: Date.now() - r.askedAt }; }
+      if (!pick.length || pick.length > r.q.tiles.length || !pick.every(k => Number.isInteger(k) && k >= 0 && k < r.q.tiles.length)) throw 'bad guess'; g = { pick, ms }; }
+    else if (mcq(r.game)) { const pick = +b.guess; if (!Number.isInteger(pick) || pick < 0 || pick >= r.opts.length) throw 'bad guess'; g = { pick, ms }; }
     else if (typed(r.game)) { const text = String(b.guess ?? '').trim().slice(0, 60); if (!norm(text)) throw 'bad guess'; g = { text }; }
     else {
       g = r.game === 'map' ? { lat: +b.guess?.lat, lng: +b.guess?.lng } : +b.guess;
       if (r.mode === 'circle') g.radius = Math.min(MAX_R, Math.max(MIN_R, +b.guess?.radius));
       if (!(r.game === 'map' ? Object.values(g) : [g]).every(Number.isFinite)) throw 'bad guess';
     }
-    r.answers[b.id] = g; if (allIn(r)) reveal(r); else send(r); return {}; },
+    r.answers[b.id] = g; r.at[b.id] = ms; if (allIn(r)) reveal(r); else send(r); return {}; },
 };
 
 const getRoom = code => rooms[String(code || '').toUpperCase()];

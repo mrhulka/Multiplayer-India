@@ -1,10 +1,9 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#ECE5D8">
-<title>Lock It · game night with your friends, wherever they are</title>
-<meta name="description" content="Multiplayer game night with your friends, wherever they are. Same room or different cities, everyone plays on their phone. No app needed.">
-<meta property="og:title" content="Lock It · game night with your friends, wherever they are"><meta property="og:description" content="Eight desi party games: AtaaPataa, Andaaza Apna Apna, Pehchaan Kaun, Dimaag Ka Dahi, Kaun Banega QuizPati, Brand Baaja, Shabdkhoj and Asli Rang Dikhao. Play on your phones, no app needed.">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#080B16">
+<title>Lock It: the game show where your friends are the contestants</title>
+<meta name="description" content="Everyone answers at once on their own phone, then the truth comes out. Eight games for one room or many cities. No app needed.">
+<meta property="og:title" content="Lock It: the game show where your friends are the contestants"><meta property="og:description" content="Everyone answers at once on their own phone, then the truth comes out. Eight games for one room or many cities. No app needed.">
 <meta property="og:image" content="https://inmyopinion.in/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@500;600;700&display=swap" media="print" onload="this.media='all'"><!-- fonts load in the background: the page never waits for Google -->
+<link rel="preload" href="/vendor/mona-sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/vendor/leaflet.css">
 <link rel="icon" type="image/png" href="/icon.png"><link rel="apple-touch-icon" href="/icon.png">
 <link rel="stylesheet" href="/style.css">
@@ -25,11 +24,15 @@ const toast = msg => { $('.toast')?.remove(); const t = Object.assign(document.c
 const fmt = n => Math.abs(n) >= 10000 ? n.toLocaleString('en-IN') : String(n);
 const ico = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const LOGO = '<img class="logo-img" src="/logo.png" alt="Lock It" width="470" height="200">';
-// one flat sticker per game
-// game banners (one illustrated tile per game)
-const GLYPH = Object.fromEntries(['map', 'num', 'face', 'dahi', 'kbq', 'logo', 'word', 'rang'].map(g => [g, `<img class="art" src="/games/${g}.webp" alt="" width="600" height="403" decoding="async">`]));
+// key art, one rendered scene per game: /games/<g>.webp fills a screen, <g>-s.webp is its square cover
+const GLYPH = Object.fromEntries(['map', 'num', 'face', 'dahi', 'kbq', 'logo', 'word', 'rang'].map(g => [g, `<img src="/games/${g}-s.webp" alt="" width="540" height="540" decoding="async">`]));
+const scene = (g, how = '') => `<div class="scene ${how}" aria-hidden="true"><img src="/games/${g}.webp" alt=""></div>`;
+const LOCK = (how = 'open') => `<div class="lock ${how}" aria-hidden="true"><img class="shk" src="/games/lock-shackle.webp" alt=""><img src="/games/lock-body.webp" alt=""></div>`;
+const I = d => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const ICON = { play: I('<path class="f" d="M8 5.500v13l10.500-6.500z"/>'), sound: I('<path class="f" d="M4 9.500v5h3.500L12 19V5L7.500 9.500z"/><path d="M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>'), flame: I('<path class="f" stroke="none" d="M12.500 2c.6 3.300-1 4.900-2.600 6.700C8.300 10.500 6 12.500 6 15.700A6.300 6.300 0 0 0 12.200 22 6.200 6.200 0 0 0 18.500 15.800c0-2.900-1.500-4.700-2.500-6.300-.4 1.300-1 2-2 2.500.4-3.700-.1-7.200-1.500-10z"/>'),
+  exact: I('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.500"/><circle class="f" cx="12" cy="12" r="1"/>'), fast: I('<path class="f" d="M13.500 2.500 5 13.500h6l-1 8 9-11.500h-6.500z"/>'), top: I('<path d="M4 20h16M7 20v-6M12 20V9M17 20V4"/>'), slow: I('<circle cx="12" cy="13" r="8"/><path d="M12 8.500V13l3 2M9.500 2.500h5"/>') };
 const ARROW = '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
-const CHECK = ico('<path d="M5 12.5l4.5 4.5L19 7.5"/>');
+const CHECK = I('<path d="M5 12.500l4.500 4.500L19 7.500"/>');
 const GAMES = { map: { name: 'AtaaPataa', blurb: 'Where exactly is Majuli? Drop a pin on India. Closest pin wins, and some rounds you bet on a circle.' },
                 num: { name: 'Andaaza Apna Apna', blurb: 'How many ODI hundreds did Sachin hit? Guess the number. Bang on gets a +200 bonus.' },
                 face: { name: 'Pehchaan Kaun', blurb: 'A dialogue, a song or a role. Type the star’s name. Spell Akshaye with the extra e for full marks.' },
@@ -60,10 +63,48 @@ const isHost = () => !!me.token, isTv = () => isHost() && S?.play === 'tv', onli
 const tiles = name => L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/${name}/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 16, attribution: 'Tiles © Esri' });
 // India's states (official boundaries), bundled with the game. Guessing map: states only, no base map, no labels.
 let statesP; const states = () => statesP ||= fetch('/india-states.json').then(r => r.json());
-const addStates = (m, fill) => states().then(S => L.polygon(S.flat().map(ring => [ring]), { color: '#A39C8E', weight: 1, fill, fillColor: '#FFFFFF', fillOpacity: 1, interactive: false, renderer: L.canvas() }).addTo(m)); // one canvas layer: far cheaper than 400 SVG paths
-const PIN_SVG = c => `<svg viewBox="0 0 24 32" width="30" height="40" aria-hidden="true"><path d="M12 31s10-11 10-19A10 10 0 0 0 2 12c0 8 10 19 10 19z" fill="${c}" stroke="#1C1A24" stroke-width="1.5"/><circle cx="12" cy="12" r="4" fill="#1C1A24"/></svg>`;
-const pinIcon = (c = '#FF8A3D') => L.divIcon({ className: 'pin', html: PIN_SVG(c), iconSize: [30, 40], iconAnchor: [15, 39], tooltipAnchor: [0, -32] });
+const addStates = (m, fill) => states().then(S => L.polygon(S.flat().map(ring => [ring]), { color: '#BDAF95', weight: 1, fill, fillColor: '#F4EEE2', fillOpacity: 1, interactive: false, renderer: L.canvas() }).addTo(m)); // one canvas layer: far cheaper than 400 SVG paths
+const PIN_SVG = c => `<svg viewBox="0 0 24 32" width="30" height="40" aria-hidden="true"><path d="M12 31s10-11 10-19A10 10 0 0 0 2 12c0 8 10 19 10 19z" fill="${c}" stroke="#FFFFFF" stroke-width="1.2"/><circle cx="12" cy="12" r="4" fill="#FFFFFF"/></svg>`;
+const pinIcon = (c = '#16171F') => L.divIcon({ className: 'pin', html: PIN_SVG(c), iconSize: [30, 40], iconAnchor: [15, 39], tooltipAnchor: [0, -32] });
 const buzz = ms => navigator.vibrate?.(ms);
+// ---------- game feel ----------
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// sounds: Cuelume, synthesised on the device (no audio files). In the same room the big screen plays the shared ones and phones only answer their owner's taps.
+let muted = false, cue; try { muted = localStorage['lockit-mute'] === '1'; } catch {}
+import('/vendor/cuelume.js').then(c => { c.setTheme('bubble'); c.setEnabled(!muted); cue = c; }).catch(() => {});
+const sfx = (name, o) => cue?.play(name, { volume: isTv() || online() || !S ? 1 : .5, ...o });
+const roomSfx = (name, o) => (isTv() || online()) && sfx(name, o);
+const sndBtn = () => `<button type="button" class="snd" data-snd aria-label="Sound" aria-pressed="${!muted}">${ico('<path d="M4 9.5v5h3.5L12 19V5L7.500 9.500z" fill="currentColor"/><path class="on" d="M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5"/>')}</button>`;
+document.addEventListener('click', e => {
+  const b = e.target.closest('button, a, .rack b'); if (!b) return;
+  if (b.matches('[data-snd]')) { muted = !muted; try { localStorage['lockit-mute'] = muted ? '1' : ''; } catch {} cue?.setEnabled(!muted); if (!muted) cue?.unlock(); document.querySelectorAll('[data-snd]').forEach(x => x.setAttribute('aria-pressed', !muted)); return sfx('toggle'); }
+  if (b.matches('[data-react]')) return react(+b.dataset.react, b);
+  sfx(b.matches('.opt') ? 'select' : 'tap');
+}, true);
+document.addEventListener('input', e => e.target.id === 'g' && sfx('type'));
+// run f after some seconds, unless the screen has moved on by then
+const later = (sec, f) => { const k = key; setTimeout(() => key === k && f(), sec * 1000); };
+const wait = sec => new Promise(z => setTimeout(z, sec * 1000));
+// a splash over the whole screen that never blocks taps: 'count' = 3-2-1, 'card' = the round card
+function splat(kind, big, small = '') {
+  $('.splat')?.remove(); if (still) return;
+  const d = Object.assign(document.createElement('div'), { className: `splat ${kind} g-${S.game}`, innerHTML: `<div>${kind === 'card' ? `<img src="/games/${S.game}.webp" alt="">` : ''}<b>${big}</b>${small && `<span>${small}</span>`}</div>` });
+  d.setAttribute('aria-hidden', 'true'); document.body.append(d); setTimeout(() => d.remove(), kind === 'card' ? 1500 : 950);
+}
+// reactions: a tap on a phone throws an emoji at the big screen (online: at everyone)
+const EMOJI = ['🔥', '😂', '👏', '😭', '🤯', '👀'];
+const reacts = () => `<div class="reacts" role="group" aria-label="Send a reaction">${EMOJI.map((e, i) => `<button type="button" data-react="${i}" aria-label="Send ${e}">${e}</button>`).join('')}</div>`;
+function fling(e, name, from) { // from = the phone's own button; without it the emoji drifts up from the bottom edge
+  if (still || document.querySelectorAll('.fling').length > 40) return;
+  const r = from?.getBoundingClientRect(), d = Object.assign(document.createElement('div'), { className: 'fling' + (r ? ' up' : ''), textContent: EMOJI[e] });
+  if (name) d.append(Object.assign(document.createElement('small'), { textContent: name })); d.setAttribute('aria-hidden', 'true');
+  d.style.cssText = `left:${r ? r.left + r.width / 2 : innerWidth * (.06 + Math.random() * .88)}px;top:${r ? r.top + 'px' : '100%'};--x:${(Math.random() * 16 - 8).toFixed(1)}vw;--r:${(Math.random() * 60 - 30).toFixed()}deg`;
+  document.body.append(d); d.onanimationend = () => d.remove();
+}
+let reactedAt = 0;
+function react(e, b) { if (Date.now() - reactedAt < 220) return; reactedAt = Date.now(); buzz(12); sfx('toggle', { volume: .4 }); fling(e, '', b); post('react', { room: me.room, id: me.id, secret: me.secret, e }, 1); }
+// phones and laptops: don't let the screen go to sleep in the middle of a game
+let lock; const stayAwake = () => es && !document.hidden && navigator.wakeLock?.request('screen').then(l => { lock = l; }, () => {});
 // 3D moments (three.js) load only when needed; no WebGL, reduced motion or any error -> the 2D page underneath stays as it is
 const FX3D = !matchMedia('(prefers-reduced-motion: reduce)').matches && (() => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; } })();
 let fxP; const fx = f => FX3D ? (fxP ||= import('/fx3d.js')).then(f) : Promise.reject('no 3d');
@@ -71,20 +112,19 @@ const blobs = on => (on || fxP) && fx(m => m.blobs(on)).catch(() => {}); // home
 const INDIA = [[6.5, 68.1], [35.6, 97.4]];
 // room links carry the sharer's username, so the WhatsApp preview can say who's inviting
 const joinUrl = code => `${location.origin}/?room=${code}${me.user ? '&by=' + encodeURIComponent(me.user) : ''}`;
-const inviteText = code => me.user ? `${me.user} has invited you to play Lock It! Room ${code}:` : `Join our Lock It game! Room ${code}:`;
+const inviteText = code => me.user ? `Think you know more than ${me.user}? Prove it on Lock It, room ${code}:` : `Think you know more than us? Prove it on Lock It, room ${code}:`;
 
 // ---------- entry: name first, then create or join ----------
-const heroCopy = (inner, who) => `<section class="hero"><div class="stack hero-copy rise">${who ? `<span class="greet">Hey, ${esc(who)}!</span>
-  <h1 class="display-xl">Who’s<br>in?</h1>` : `<span class="eyebrow">8 games · zero downloads · plenty of shouting</span>
-  <h1 class="display-xl">Phones out.<br>Game on.</h1>`}<p class="lede">Guess the year, find the city, name the star. Everyone answers on their own phone, and the closest guess takes the points.</p>${inner}</div></section>`;
+const heroCopy = (inner, who) => `<section class="hero"><div class="hero-art" aria-hidden="true"><img src="/games/hero.webp" alt="" fetchpriority="high"></div><div class="stack hero-copy rise">
+  <h1 class="display-xl">${who ? 'How sure<br>are you?' : 'Sure?<br>Lock it.'}</h1><p class="lede">${who ? `Hey ${esc(who)}. ` : ''}This is the game show where your friends are the contestants. Everyone answers at once, then the truth comes out.</p>${inner}</div></section>`;
 function nameScreen() {
-  document.body.className = 'web';
+  document.body.className = 'web'; bigScreen();
   // a unique username is required before joining or hosting; the PIN lets the same person sign in on another device
   html(`<header class="site-head rise">${LOGO}</header>` + heroCopy(`<form id="f" class="stack namebox"><label for="n">Pick a username. Nobody else can take it, and every win is saved under it.</label>
     <input id="n" maxlength="16" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="e.g. priya_k" pattern="[A-Za-z0-9_.]{3,16}" value="${esc(me.user || (me.name || '').replace(/[^A-Za-z0-9_.]/g, ''))}" required>
-    <label for="pin">4-digit PIN <span class="muted" style="font-weight:600">· you’ll need it on a new phone</span></label>
+    <label for="pin">4-digit PIN, for signing in on a new phone</label>
     <div class="inline"><input id="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="4" pattern="[0-9]{4}" placeholder="••••" required><button>Let’s go</button></div>
-    <p class="muted" style="font-size:14px">Been here before? Type your username and PIN to pick up your wins.</p><p id="err" class="accent" role="alert"></p></form>`));
+    <p class="hint">Been here before? Type your username and PIN to pick up your wins.</p><p id="err" class="accent" role="alert"></p></form>`));
   if (!coarse()) $('#n').focus(); blobs(true);
   $('#f').onsubmit = async e => {
     e.preventDefault(); const btn = $('#f button'); btn.disabled = true;
@@ -95,29 +135,30 @@ function nameScreen() {
   };
 }
 // TV app: no website pages. Logo splash, then straight into a same-room game (QR + players); a fresh room whenever one ends
-const splash = then => { html('<div class="splash"><img src="/logo.png" alt="Lock It" width="470" height="200"></div>'); setTimeout(then, 1600); };
+const splash = then => { html(`<div class="splash" role="img" aria-label="Lock It">${LOCK('shut')}</div>`); setTimeout(then, 1600); };
 function home(msg = '') {
   if (TVAPP) return splash(() => create('tv'));
-  document.body.className = 'web'; if (msg) setTimeout(() => toast(msg), 300); // one line: a toast, not a card
-  const steps = [['map', 'Put it on the big screen', 'Open inmyopinion.in on the TV or a laptop. No big screen? Send a link instead.'], ['num', 'Everyone scans in', 'Phones scan the QR, pick a username, and they’re in the room.'], ['dahi', 'Lock it in', '25 seconds a question. Answers and points show on every screen.']];
-  html(`<header class="site-head rise">${LOGO}<nav><a href="#games">Games</a><a href="#how">How it works</a>${TVAPP ? '' : '<a href="#tv">TV app</a>'}<span class="wins" id="wins" title="Games won" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v4a5 5 0 0 1-10 0z" fill="#F0B43C" stroke="#121212" stroke-width="1.6"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 13v4M8 20h8" fill="none" stroke="#121212" stroke-width="1.6" stroke-linecap="round"/></svg><span></span></span><button class="who" id="rename" title="Switch user"><span class="av">${esc(me.name[0].toUpperCase())}</span>${esc(me.name)}</button></nav></header>`
-    + heroCopy(`<div class="mystats" id="mine" aria-live="polite"></div><div class="modes">
+  document.body.className = 'web'; bigScreen(); if (msg) setTimeout(() => toast(msg), 300); // one line: a toast, not a card
+  const steps = [['Put it on the big screen', 'Open inmyopinion.in on the TV or a laptop. No big screen? Send a link instead.'], ['Everyone scans in', 'Phones scan the QR, pick a username, and they’re in the room.'], ['Lock it in', '25 seconds a question. Answers and points show on every screen.']];
+  html(`<header class="site-head rise">${LOGO}<nav><a href="#games">Games</a><a href="#how">How it works</a>${TVAPP ? '' : '<a href="#tv">TV app</a>'}<span class="wins" id="wins" title="Games won" hidden>${I('<path class="f" d="M7 4h10v4a5 5 0 0 1-10 0z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 13v4M8 20h8"/>')}<span></span></span><button class="who" id="rename" title="Switch user"><span class="av">${esc(me.name[0].toUpperCase())}</span>${esc(me.name)}</button>${sndBtn()}</nav></header>`
+    + heroCopy(`<div class="modes">
       <button class="mode" data-play="tv"><b>Same room ${ARROW}</b><small>This screen is the game board. Everyone answers on their own phone.</small></button>
-      <button class="mode ghost" data-play="online"><b>Play online ${ARROW}</b><small>Friends in other cities? Send a link. Everyone plays on their own phone.</small></button></div>
-      <p class="muted modes-note">Hosting from a laptop and playing too? Pick Same room, then scan the QR with your own phone.</p>
-      <form id="j" class="codebox"><label for="c">Got a code from a friend?</label><input id="c" class="code" maxlength="4" autocomplete="off" placeholder="ABCD" required><button>Join</button><p id="err" class="accent" role="alert"></p></form>`, me.user)
-    + `<section id="games" class="band"><div class="section"><div class="section-head"><h2>Pick your poison</h2><p>3 to 20 rounds a game, and new questions land every day.</p></div>
-      <div class="showcase">${Object.entries(GAMES).map(([g, x]) => `<article class="show g-${g}"><div class="top">${GLYPH[g]}</div><div class="txt"><h3>${x.name}</h3><p>${x.blurb}</p></div></article>`).join('')}</div></div></section>
-    ${TVAPP ? '' : `<section id="tv" class="section pad tvapp"><div class="section-head"><h2>Play on your TV</h2><p>One app for Android TV, Google TV and Fire TV. Open it and the room is ready.</p></div>
-      <div class="tvgrid"><div class="card stack"><a class="btn" href="/tv" download>${ARROW} Download the TV app</a><p class="muted">Or on the TV itself, type <b style="color:var(--ink)">${esc(location.host)}/tv</b> into a downloader app.</p></div>
-      <ol class="steps">${[['map', 'Get “Downloader” on your TV', 'Free in the Google Play Store on your TV (on Fire TV, in the Amazon Appstore).'], ['num', 'Type the address', `Open Downloader, type ${esc(location.host)}/tv and press Go.`], ['dahi', 'Install and play', 'Allow the install when the TV asks (one-time setting), then open Lock It from your apps.']].map(([g, t, d], i) => `<li class="g-${g}"><span class="n">${i + 1}</span><div><b>${t}</b><span class="txt">${d}</span></div></li>`).join('')}</ol></div></section>`}
-    <section id="how" class="section pad"><div class="section-head"><h2>Up and running in a minute</h2></div>
-      <ol class="steps">${steps.map(([g, t, d], i) => `<li class="g-${g}"><span class="n">${i + 1}</span><div><b>${t}</b><span class="txt">${d}</span></div></li>`).join('')}</ol></section>
-    <footer class="site-foot"><span class="muted">Lock It · ${esc(location.host)}</span>${shareBar(location.origin, 'Phones out, game on. Play Lock It with us:')}</footer>`);
+      <button class="mode ghost" data-play="online"><b>Play online ${ARROW}</b><small>Friends in other cities? Send a link and play from anywhere.</small></button></div>
+      <form id="j" class="codebox"><label for="c">Got a code from a friend?</label><input id="c" class="code" maxlength="4" autocomplete="off" placeholder="ABCD" required><button class="ghost">Join</button><p id="err" class="accent" role="alert"></p></form>
+      <div class="mystats" id="mine" aria-live="polite"></div>`, me.user)
+    + `<section id="games" class="section"><div class="section-head"><h2>Eight ways to be wrong</h2><p>3 to 20 rounds a game, and new questions land every day.</p></div>
+      <div class="showcase">${['kbq', 'map', 'dahi', 'num', 'face', 'logo', 'word', 'rang'].map((g, i) => { const w = [0, 5, 6, 7].includes(i); return `<article class="show g-${g}${w ? ' w' : ''}"><img src="/games/${g}${w ? '' : '-s'}.webp" alt="" loading="lazy"><div class="txt"><h3>${GAMES[g].name}</h3><p>${GAMES[g].blurb}</p></div></article>`; }).join('')}</div></section>
+    <section id="how" class="section"><div class="section-head"><h2>Up and running in a minute</h2><p>Hosting from a laptop and playing too? Pick Same room, then scan the QR with your own phone.</p></div>
+      <ol class="steps">${steps.map(([t, d], i) => `<li><span class="n">${i + 1}</span><b>${t}</b><span class="txt">${d}</span></li>`).join('')}</ol></section>
+    ${TVAPP ? '' : `<section id="tv" class="section"><div class="section-head"><h2>Play on your TV</h2><p>One app for Android TV, Google TV and Fire TV. Open it and the room is ready.</p></div>
+      <p class="addr">${esc(location.host)}/tv</p>
+      <div class="tvcta"><a class="btn" href="/tv" download>Download the TV app</a><p class="muted">Or type that address into a downloader app on the TV itself.</p></div>
+      <ol class="steps">${[['Get “Downloader” on your TV', 'Free in the Google Play Store on your TV (on Fire TV, in the Amazon Appstore).'], ['Type the address', `Open Downloader, type ${esc(location.host)}/tv and press Go.`], ['Install and play', 'Allow the install when the TV asks (one-time setting), then open Lock It from your apps.']].map(([t, d], i) => `<li><span class="n">${i + 1}</span><b>${t}</b><span class="txt">${d}</span></li>`).join('')}</ol></section>`}
+    <footer class="site-foot">${LOGO}${shareBar(location.origin, 'Sure you’d win? Lock it in:')}</footer>`);
   $('#rename').onclick = () => { me = { device: me.device }; save(); nameScreen(); }; // switch user
   fetch(`/api/me?user=${encodeURIComponent(me.user)}&token=${encodeURIComponent(me.utoken)}`).then(r => r.json()).then(m => { const w = $('#wins'); if (w && m.played) { w.hidden = false; w.lastChild.textContent = fmt(m.won); }
     const el = $('#mine'); if (el && m.played + m.rooms) el.innerHTML =
-    `<span class="label">Your record</span><div><b>${fmt(m.played)}</b><small>games played</small></div><div><b>${fmt(m.won)}</b><small>games won</small></div><div><b>${fmt(m.rooms)}</b><small>rooms created</small></div>`; }).catch(() => {});
+    `<div><b>${fmt(m.played)}</b><small>games played</small></div><div><b>${fmt(m.won)}</b><small>games won</small></div><div><b>${fmt(m.rooms)}</b><small>rooms created</small></div>`; }).catch(() => {});
   blobs(true); if (TVAPP) $('[data-play]').focus(); // the remote starts on "Same room"
   document.querySelectorAll('[data-play]').forEach(b => b.onclick = () => create(b.dataset.play));
   $('#j').onsubmit = e => { e.preventDefault(); join($('#c').value.trim().toUpperCase()); };
@@ -136,14 +177,19 @@ async function join(code) {
 }
 function connect(quiet) {
   es?.close(); es = new EventSource(`/api/events?room=${me.room}${me.id ? '&id=' + me.id : ''}`); states(); // fetch the India map now, not when the first map round starts
-  lastSeen = Date.now();
+  lastSeen = Date.now(); stayAwake();
+  es.addEventListener('react', e => { const x = JSON.parse(e.data); if (x.id !== me.id && (isTv() || online())) { fling(x.e, x.name); sfx('toggle', { volume: .35, emphasis: 'subtle' }); } });
   es.onmessage = e => { lastSeen = Date.now(); render(JSON.parse(e.data)); };
   es.addEventListener('ping', () => lastSeen = Date.now());
   es.addEventListener('kicked', () => leave('The host removed you from the room.'));
   es.addEventListener('end', () => leave(isHost() ? '' : 'The host ended the game. Your turn to host?'));
-  es.onerror = () => { if (es.readyState === 2) { const was = S; me = fresh(); save(); es = null; history.replaceState(null, '', '/'); home(quiet && !was ? '' : 'That room has closed. Start a fresh one?'); } };
+  // the browser gave up on the stream: a page reload, a network blip, or the room really is gone. Only the server's 404 means gone.
+  es.onerror = () => { const dead = es; if (dead?.readyState !== 2) return;
+    setTimeout(async () => { if (es !== dead) return; const stop = new AbortController(), r = await fetch(dead.url, { signal: stop.signal }).catch(() => null); stop.abort(); if (es !== dead) return;
+      if (r?.status !== 404) return connect(quiet);
+      const was = S; me = fresh(); save(); es = null; history.replaceState(null, '', '/'); home(quiet && !was ? '' : 'That room has closed. Start a fresh one?'); }, 400); };
 }
-function leave(msg) { es?.close(); es = null; S = null; key = null; clearInterval(tick); maps.forEach(m => m.remove()); maps = []; me = fresh(); save(); history.replaceState(null, '', '/'); home(msg); }
+function leave(msg) { lock?.release().catch(() => {}); lock = null; es?.close(); es = null; S = null; key = null; clearInterval(tick); maps.forEach(m => m.remove()); maps = []; me = fresh(); save(); history.replaceState(null, '', '/'); home(msg); }
 async function endGame() {
   if (!confirm('End the game for everyone? All players go back to the home page.')) return;
   const r = await post('end', { room: me.room, token: me.token });
@@ -152,22 +198,33 @@ async function endGame() {
 }
 // a phone that slept or switched apps can hold a dead connection without noticing: reconnect when the heartbeat stops
 setInterval(() => { if (es && Date.now() - lastSeen > 25000) connect(); }, 5000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden && es && Date.now() - lastSeen > 4000) connect(); });
+document.addEventListener('visibilitychange', () => { stayAwake(); if (!document.hidden && es && Date.now() - lastSeen > 4000) connect(); });
 const TVAPP = /LockItTV/.test(navigator.userAgent); // inside the Android TV app: driven by the remote's arrow keys
 const coarse = () => matchMedia('(pointer: coarse)').matches; // touch screens: don't pop the keyboard up uninvited
 
 // ---------- game screens ----------
 function render(s) {
-  S = s; if (s.now) skew = s.now - Date.now(); // countdowns follow the server's clock, not this device's
+  const was = S; S = s; if (s.now) skew = s.now - Date.now(); // countdowns follow the server's clock, not this device's
+  if (s.round && s.round === s.total && !sheet) { LOCKSHEET(); ['gold', 'gold-s', 'silver-s', 'bronze-s'].forEach(m => new Image().src = `/games/pod-${m}.webp`); } // last round: fetch the winners' stage
   if (s.next) new Image().src = s.next; // preload the next question's photo during the results screen
-  document.body.className = isTv() ? 'tv' : isHost() && s.phase === 'lobby' ? 'wide' : 'phone';
+  document.body.className = `${isTv() ? 'tv' : isHost() && s.phase === 'lobby' ? 'wide' : 'phone'}${s.phase === 'lobby' ? '' : ` play g-${s.game}`}`; bigScreen();
   const k = [s.phase, s.round, s.game].join();
   if (k !== key) { key = k; guess = null; clearInterval(tick); maps.forEach(m => m.remove()); maps = []; draw(s); }
-  syncChips($('#pills'), s.players, s.phase === 'question'); syncBoard(); introSync(s);
-  document.querySelectorAll('[data-game]').forEach(b => b.disabled = s.players.length < 2); // a game needs 2 players
-  const need = $('#need'); if (need) need.textContent = s.players.length < 2 ? `Waiting for ${2 - s.players.length} more player${s.players.length ? '' : 's'} to join` : 'Set the rounds, then hit Start';
-  if (TVAPP && document.activeElement === document.body) $('[data-game]:not(:disabled), #lobby')?.focus(); // keep the remote's highlight on something useful
+  syncChips($('#pills'), s.players, s.phase === 'question'); syncBoard(); introSync(s); news(was, s);
+  ready();
+  if (TVAPP && document.activeElement === document.body) ($('#go') || $('#next') || $('.tools [data-game]') || $('.tile[aria-pressed="true"]') || $('[data-snd]'))?.focus(); // keep the remote's highlight on something useful, never on "Back to lobby": a double press on Next would end the game
   const c = $('#count'); if (c) c.textContent = s.phase === 'question' ? `${s.players.filter(p => p.answered).length} / ${s.players.length}` : `${s.players.length} joined`;
+}
+const bigScreen = () => document.documentElement.classList.toggle('sofa', /\b(tv|wide)\b/.test(document.body.className) && innerWidth >= 900); // see html.sofa in style.css
+addEventListener('resize', bigScreen);
+// what just happened since the last update: someone walked in, someone locked in, who everyone is waiting for
+const HELLO = [n => `${n} is in!`, n => `Make room, ${n} is here`, n => `${n} just walked in`, n => `${n} came to win`];
+function news(was, s) {
+  const old = was?.code === s.code && new Map(was.players.map(p => [p.id, p]));
+  if (old && s.phase !== 'question') { const fresh = s.players.filter(p => !old.has(p.id) && p.id !== me.id); if (fresh.length) { roomSfx('ready'); if (isTv()) toast(HELLO[Math.random() * HELLO.length | 0](fresh.at(-1).name)); } }
+  if (old && s.phase === 'question' && was.phase === 'question' && was.round === s.round && s.players.some(p => p.answered && !old.get(p.id)?.answered && p.id !== me.id)) roomSfx('select', { emphasis: 'strong' });
+  const el = $('#slow'), slow = s.phase === 'question' && s.game !== 'word' ? s.players.filter(p => !p.answered && !(p.id === me.id && $('.locked'))) : [];
+  if (el && slow.length && s.players.some(p => p.answered && p.id !== me.id)) el.textContent = slow.length === 1 ? (slow[0].id === me.id ? 'Everyone’s waiting for you!' : `Only ${slow[0].name} left. No pressure.`) : `Still thinking: ${slow.map(p => p.name).join(', ')}`;
 }
 // add/remove chips in place so only new ones animate
 function syncChips(el, players, showDone) {
@@ -188,16 +245,46 @@ document.addEventListener('click', async e => { const b = e.target.closest('[dat
 const mine = () => S.players.find(p => p.id === me.id);
 // live leaderboard: ranked by score; during a question it also marks who has locked in. Refreshed on every update.
 const LB = (col = '') => `<div class="lb ${col}" id="lb" aria-label="Leaderboard"></div>`;
+let held = false; // during the reveal's suspense the board still shows the standings from before this round
+const FLAME = p => p.streak && !held ? ` <i class="fire" title="${p.streak} good rounds in a row">${ICON.flame}${p.streak}</i>` : '';
+const standings = (s, old) => { const won = new Map((s.phase === 'reveal' ? s.reveal.results : []).map(x => [x.id, x])), sc = p => p.score - (old ? won.get(p.id)?.points || 0 : 0); return s.players.map(p => ({ ...p, score: sc(p), x: won.get(p.id) })).sort((a, b) => b.score - a.score); };
 function syncBoard() {
   const el = $('#lb'); if (!el || !S) return;
-  el.innerHTML = [...S.players].sort((a, b) => b.score - a.score).map((p, i) => `<span class="lbi${p.id === me.id ? ' me' : ''}${S.phase === 'question' && p.answered ? ' done' : ''}"><b>${i + 1}</b><span>${esc(p.name)}${p.team ? ` <small>${esc(p.team)}</small>` : ''}</span><em>${fmt(p.score)}</em>${isHost() && p.id !== me.id ? kickBtn(p).outerHTML : ''}</span>`).join('');
+  const col = el.classList.contains('col'), rev = S.phase === 'reveal', before = rev && !held ? standings(S, true).map(p => p.id) : [], was = new Map([...el.children].map(c => [c.dataset.id, { r: c.getBoundingClientRect(), n: +c.dataset.n, done: c.classList.contains('done') }]));
+  el.innerHTML = standings(S, held).map((p, i) => { const up = before.indexOf(p.id) - i, done = S.phase === 'question' && p.answered, w = was.get(p.id), mv = before.length && up ? `<i class="mv ${up > 0 ? 'up' : 'dn'}" aria-label="${up > 0 ? 'up' : 'down'} ${Math.abs(up)}">${Math.abs(up)}</i> ` : '';
+    return `<span class="lbi${p.id === me.id ? ' me' : ''}${done ? ' done' : ''}${done && w && !w.done ? ' just' : ''}" data-id="${p.id}" data-n="${p.score}"><b>${i + 1}</b><span>${esc(p.name)}${p.team ? ` <small>${esc(p.team)}</small>` : ''}${FLAME(p)}${col && rev ? `<small class="why late">${mv}${p.x ? esc(detail(S, p.x)) : 'no answer'}</small>` : mv && ' ' + mv}</span>${col && rev && p.x ? `<i class="gain late${p.x.points ? '' : ' zero'}" style="--d:${.1 + i * .08}s">+${fmt(p.x.points)}</i>` : ''}<em>${fmt(p.score)}</em>${isHost() && p.id !== me.id ? kickBtn(p).outerHTML : ''}</span>`; }).join('');
+  if (!still) for (const c of el.children) { const w = was.get(c.dataset.id), r = c.getBoundingClientRect(); if (!w) continue;
+    if (w.r.top !== r.top || w.r.left !== r.left) c.animate([{ transform: `translate(${w.r.left - r.left}px, ${w.r.top - r.top}px)` }, { transform: 'none' }], { duration: 750, easing: 'cubic-bezier(.3, .9, .3, 1)' });
+    if (w.n !== +c.dataset.n) tween(c.querySelector('em'), w.n, +c.dataset.n, 750); }
 }
-const lobbyBtn = () => isHost() ? '<button class="small ghost corner" id="lobby">Back to lobby</button>' : '';
+const lobbyBtn = (more = '') => `<div class="row tools">${lobbyInline()}${more}</div>`;
 const endBtn = () => '<button class="small ghost" id="end">End game</button>';
-const lobbyInline = () => isHost() ? '<button class="small ghost" id="lobby">Back to lobby</button>' : '';
-const gname = s => `<span class="gname g-${s.game}"><span class="mini">${GLYPH[s.game]}</span>${GAMES[s.game].name}</span>`;
-const gameCards = () => `<div class="games">${Object.entries(GAMES).map(([g, x], i) => `<div class="game g-${g} rise" style="--d:${.1 + i * .06}s"><div class="game-head"><h2>${x.name}</h2><span class="glyph">${GLYPH[g]}</span></div><p class="blurb">${x.blurb}</p><button type="button" class="intro-link" data-intro="${g}" hidden>▶ Watch the intro</button>
-  <div class="go-row"><button class="go" data-game="${g}" ${S.players.length > 1 ? '' : 'disabled'}>Start</button><label class="rounds"><select data-rounds="${g}" aria-label="Rounds for ${x.name}">${ROUND_OPTS.map(n => `<option value="${n}"${n === savedRounds(g) ? ' selected' : ''}>${n} rounds</option>`).join('')}</select></label>${g === 'word' ? '<label class="rounds"><select data-teams aria-label="Solo or teams"><option value="">Solo</option><option value="1">Teams of 2</option></select></label>' : ''}</div></div>`).join('')}</div>`;
+const lobbyInline = () => (isHost() ? `<button class="small ghost" id="lobby">${isTv() ? 'Back to lobby' : 'Lobby'}</button>` : '') + sndBtn();
+const nextBtn = s => isHost() ? `<button class="small" id="next">${s.round === s.total ? 'See who won' : isTv() ? 'Next question' : 'Next'}</button>` : '';
+const gname = s => `<span class="gname">${GLYPH[s.game]}${GAMES[s.game].name}</span>`;
+// the game picker: the chosen game's art fills the space, a rail of covers under it (arrow keys or the TV remote move along it)
+let sel;
+const picker = () => { sel = GAMES[sel] ? sel : GAMES[S.game] ? S.game : 'kbq';
+  return `<section class="pick g-${sel}" id="pick" aria-label="Pick a game"><div class="pick-art" aria-hidden="true"></div><div class="pick-copy" id="picked"></div>
+    <div class="rail" role="group" aria-label="Games">${Object.entries(GAMES).map(([g, x]) => `<button type="button" class="tile g-${g}" data-tile="${g}" aria-pressed="${g === sel}">${GLYPH[g]}<span>${x.name}</span></button>`).join('')}</div></section>`; };
+function choose(g) {
+  if (!$('#pick')) return; sel = g; $('#pick').className = `pick g-${g}`; document.querySelectorAll('.tile').forEach(t => t.setAttribute('aria-pressed', t.dataset.tile === g));
+  const art = $('.pick-art'), im = Object.assign(new Image(), { src: `/games/${g}.webp`, alt: '' }), put = () => { if (sel !== g || !im.isConnected && !art.isConnected) return; art.append(im); setTimeout(() => { while (art.children.length > 1 && art.lastChild === im) art.firstChild.remove(); }, 600); };
+  im.decode().then(put, put); // the old art stays up until the new one is ready, so the screen never flashes empty
+  $('#picked').innerHTML = `<h1>${GAMES[g].name}</h1><p class="blurb">${GAMES[g].blurb}</p><div class="go-row"><button class="go" data-game="${g}">Start</button><label class="rounds"><select data-rounds="${g}" aria-label="Rounds for ${GAMES[g].name}">${ROUND_OPTS.map(n => `<option value="${n}"${n === savedRounds(g) ? ' selected' : ''}>${n} rounds</option>`).join('')}</select></label>${g === 'word' ? '<label class="rounds"><select data-teams aria-label="Solo or teams"><option value="">Solo</option><option value="1">Teams of 2</option></select></label>' : ''}<button type="button" class="ghost" data-intro="${g}" hidden>${ICON.play}Watch the intro</button></div><p class="need" id="need" role="status"></p>`;
+  hasIntro(g).then(ok => { const b = $('#picked [data-intro]'); if (b) b.hidden = !ok; }); ready();
+}
+function ready() { // a game needs 2 players
+  const few = 2 - S.players.length, need = $('#need'); document.querySelectorAll('[data-game]').forEach(b => b.disabled = few > 0);
+  if (need) need.textContent = few > 0 ? `Waiting for ${few} more player${few > 1 ? 's' : ''} to join` : '';
+}
+const tileAt = e => e.target.closest?.('.tile');
+document.addEventListener('click', e => { const t = tileAt(e); if (!t) return; if (t.dataset.tile !== sel) choose(t.dataset.tile); if (e.detail === 0 || TVAPP) $('.go:not(:disabled)')?.focus({ preventScroll: true }); }); // OK on the remote moves on to Start
+document.addEventListener('focusin', e => { const t = tileAt(e); if (t && t.matches(':focus-visible') && t.dataset.tile !== sel) { choose(t.dataset.tile); sfx('select', { emphasis: 'subtle' }); } });
+document.addEventListener('keydown', e => { const t = tileAt(e), to = e.key === 'ArrowRight' ? t?.nextElementSibling : e.key === 'ArrowLeft' ? t?.previousElementSibling : null; if (to) { e.preventDefault(); to.focus(); to.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } });
+document.addEventListener('click', e => { const b = e.target.closest('[data-game]'); if (!b || b.disabled) return; const g = b.dataset.game, rounds = +($(`[data-rounds="${g}"]`)?.value || savedRounds(g));
+  try { localStorage['dpg-rounds-' + g] = rounds; } catch {}
+  post('start', { room: me.room, token: me.token, game: g, rounds, teams: g === 'word' && !!$('[data-teams]')?.value }).then(r => r.error && toast(r.error === 'need 4 players for teams' ? 'Teams need at least 4 players. Play solo, or get two more friends in.' : 'Couldn’t start the game. Try again.')); });
 const pills = (cls = '') => `<div class="chips ${cls}" id="pills"></div>`;
 // share to any platform: links for the big ones, the phone's own share sheet for everything else, and copy
 function shareBar(url, text) {
@@ -215,51 +302,47 @@ document.addEventListener('click', e => {
 
 function draw(s) {
   app.classList.toggle('fit', !isTv() && s.phase === 'question' && (s.game === 'map' || mcq(s.game))); // map / option rounds: exactly one screen
+  app.classList.remove('low', 'sus'); app.classList.toggle('lob', s.phase === 'lobby'); app.classList.toggle('has-pick', isHost() && s.phase === 'lobby'); app.classList.toggle('lead', s.phase === 'question' && left(s) > s.secs + .3); held = false;
   blobs(false); closeIntro(); ({ lobby, brief, question, reveal, final })[s.phase](s);
-  document.querySelectorAll('[data-intro]').forEach(b => hasIntro(b.dataset.intro).then(ok => b.hidden = !ok));
+  if ($('#pick')) choose(sel);
   $('#lobby') && ($('#lobby').onclick = () => post('lobby', { room: me.room, token: me.token }));
+  $('#next') && ($('#next').onclick = () => post('go', { room: me.room, token: me.token }));
   $('#end') && ($('#end').onclick = endGame);
-  document.querySelectorAll('[data-game]').forEach(b => b.onclick = () => { const g = b.dataset.game, rounds = +$(`[data-rounds="${g}"]`).value;
-    try { localStorage['dpg-rounds-' + g] = rounds; } catch {}
-    post('start', { room: me.room, token: me.token, game: g, rounds, teams: g === 'word' && !!$('[data-teams]')?.value }).then(r => r.error && toast(r.error === 'need 4 players for teams' ? 'Teams need at least 4 players. Play solo, or get two more friends in.' : 'Couldn’t start the game. Try again.')); });
-  countUp();
+  countUp([...document.querySelectorAll('[data-count]')].filter(e => !e.closest('.late')));
 }
 
 function lobby(s) {
-  const players = `<aside class="card stack players rise" style="--d:.1s"><div class="row"><h2>Players</h2><span class="muted" id="count"></span></div>${pills('list')}<p class="muted empty-note">Nobody yet. First to scan gets bragging rights.</p></aside>`;
-  const picker = `<div class="stack picker"><div class="row rise" style="--d:.05s"><h1 class="h-sec">Pick a game</h1><span class="muted" id="need"></span></div>${gameCards()}</div>`;
+  const players = `<section class="players"><div class="row"><h2>Players</h2><span class="muted" id="count"></span></div>${pills('list')}<p class="muted empty-note">Nobody yet. First to scan gets bragging rights.</p></section>`;
+  const head = `<header class="site-head">${LOGO}<span class="row"><span class="hint host">Hosted by ${esc(s.host || me.name)}</span>${endBtn()}${sndBtn()}</span></header>`;
   if (isTv()) {
-    html(`<header class="site-head rise">${LOGO}<span class="row"><span class="muted">Hosted by ${esc(s.host || me.name)} · Same room</span>${endBtn()}</span></header>
-      <div class="lobby"><aside class="card stack join rise"><span class="label">Scan with your phone to join. Yes, the host too.</span><div class="qr" id="qr"></div>
-        <p class="muted">or open <b style="color:var(--ink)">${esc(location.host)}</b> and type</p>
-        <div class="tiles">${[...s.code].map((ch, i) => `<span class="pop" style="--d:${.1 + i * .08}s">${ch}</span>`).join('')}</div>
-        <div class="far"><span class="label">Someone not in the room? Send the link</span>${shareBar(joinUrl(s.code), inviteText(s.code))}</div></aside>${picker}${players}</div>`);
-    new QRCode($('#qr'), { text: joinUrl(s.code), width: 212, height: 212, colorDark: '#1C1A24', colorLight: '#FFFFFF' });
+    html(`${head}<div class="lobby">${picker()}<aside class="dock"><section class="join"><h2>Scan to join</h2><div class="qr" id="qr"></div>
+        <p class="hint">Everyone scans, host included. Or open <b>${esc(location.host)}</b> and type</p>
+        <div class="tiles">${[...s.code].map(ch => `<span>${ch}</span>`).join('')}</div>
+        <div class="far">${shareBar(joinUrl(s.code), inviteText(s.code))}</div></section>${players}</aside></div>`);
+    new QRCode($('#qr'), { text: joinUrl(s.code), width: 212, height: 212, colorDark: '#0A0D18', colorLight: '#FFFFFF' });
   } else if (isHost()) { // online host
-    html(`<header class="site-head rise">${LOGO}<span class="row"><span class="pill">Room ${s.code}</span>${endBtn()}</span></header>
-      <div class="lobby"><aside class="card stack join invite rise"><h2>Invite your friends</h2><p class="muted">You play from this phone. Drop the link in the group chat.</p>
-        <input id="link" readonly value="${esc(joinUrl(s.code))}" aria-label="Invite link" onfocus="this.select()">${shareBar(joinUrl(s.code), inviteText(s.code))}</aside>${picker}${players}</div>`);
+    html(`${head}<div class="lobby"><aside class="dock"><section class="join invite"><h2>Invite your friends</h2><p class="hint">Drop the link in the group chat, or share the code.</p><div class="tiles">${[...s.code].map(ch => `<span>${ch}</span>`).join('')}</div>
+        <input id="link" readonly value="${esc(joinUrl(s.code))}" aria-label="Invite link" onfocus="this.select()">${shareBar(joinUrl(s.code), inviteText(s.code))}</section>${players}</aside>${picker()}</div>`);
   } else {
-    html(`<div class="row rise"><span class="label">Players</span><span class="muted" id="count"></span></div>${pills()}
-      <div class="stack rise" style="margin-top:3vh;align-items:center;text-align:center;--d:.05s"><div class="check">${CHECK}</div>
-      <h1>You’re in, ${esc(mine()?.name || me.name)}!</h1><p class="muted">${esc(s.host || 'The host')} is picking a game. Warm up those thumbs.</p></div>
-      <div class="card stack rise" style="--d:.15s"><span class="label">Room’s better full. Invite people</span>${shareBar(joinUrl(s.code), inviteText(s.code))}</div>`);
+    html(`<div class="row"><h2>Players</h2><span class="row"><span class="muted" id="count"></span>${sndBtn()}</span></div>${pills()}
+      <div class="stack hello rise">${LOCK()}<h1>You’re in, ${esc(mine()?.name || me.name)}!</h1><p class="muted">${esc(s.host || 'The host')} is picking a game. Warm up those thumbs: ${online() ? 'throw something at your friends.' : 'throw something at the big screen.'}</p>${reacts()}</div>
+      <div class="card stack rise" style="--d:.1s"><h2>Room’s better full</h2>${shareBar(joinUrl(s.code), inviteText(s.code))}</div>`);
   }
 }
 
 // before round 1: AtaaPataa shows its two demos, every other game a get-ready card; both have the intro video button
 function brief(s) {
   const g = s.game;
-  const pin = `<div class="card stack demo"><span class="label">Rounds 1, 3, 5…</span><h2>Pin round</h2>
+  const pin = `<div class="card stack demo"><h2>Odd rounds: drop a pin</h2>
     <div class="board pin-demo" aria-hidden="true"><i class="spot"></i><i class="dpin p1"></i><i class="dpin p2"></i><b class="pts p1">+1000</b><b class="pts p2">+300</b></div>
     <p>Tap the map where you think the place is. <b>Closest pin wins.</b> Everyone else scores less the further away they are.</p></div>`;
-  const circle = `<div class="card stack demo"><span class="label">Rounds 2, 4, 6…</span><h2>Circle round</h2>
-    <div class="board circle-demo" aria-hidden="true"><i class="spot"></i><i class="ring"></i><i class="dpin"></i><b class="pts c1">500 km · +500</b><b class="pts c2">150 km · +850</b><b class="pts c3">Missed · 0</b></div>
+  const circle = `<div class="card stack demo"><h2>Even rounds: bet on a circle</h2>
+    <div class="board circle-demo" aria-hidden="true"><i class="spot"></i><i class="ring"></i><i class="dpin"></i><b class="pts c1">500 km, +500</b><b class="pts c2">150 km, +850</b><b class="pts c3">Missed, 0</b></div>
     <p>Drop a pin, then <b>drag the slider to size your circle</b>. If the place is inside it you score; <b>smaller circle, more points</b>. Miss it and you get 0.</p></div>`;
   const card = g === 'map' ? `<div class="demos rise" style="--d:.1s">${pin}${circle}</div>`
-    : `<div class="card ready g-${g} rise" style="--d:.1s"><img src="/games/${g}.webp" alt=""><div class="stack"><span class="label">How to play</span><h2>${GAMES[g].name}</h2><p>${GAMES[g].blurb}</p><p><b>${howTo(s)}</b></p></div></div>`;
-  html(`<div class="topbar g-${g} rise">${gname(s)}<span class="pill">How to play</span><button class="small ghost" id="watch" hidden>▶ Watch intro</button><span class="clock" id="clk"><small>Starts in</small><b id="t"></b><small>sec</small></span><span class="muted" id="wait"></span>${isHost() ? '<button class="small" id="go">Start now</button>' : ''}${lobbyInline()}</div>
-    <div class="card row intro-note rise" id="note" hidden><span>The intro is playing on the big screen.</span><button class="small ghost" id="skipnote">Skip intro</button></div>${card}`);
+    : `<div class="ready rise" style="--d:.1s"><h1>${GAMES[g].name}</h1><p>${GAMES[g].blurb}</p><p class="how">${howTo(s)}</p></div>`;
+  html(`${scene(g)}<div class="topbar rise">${g === 'map' ? gname(s) : LOGO}<button class="small ghost" id="watch" hidden>${ICON.play}Watch intro</button><span class="clock" id="clk"><small>Starts in</small><b id="t"></b><small>sec</small></span><span class="muted" id="wait"></span>${isHost() ? '<button class="small" id="go">Start now</button>' : ''}${lobbyInline()}</div>
+    <div class="card row intro-note rise" id="note" hidden><span>The intro is playing on the big screen.</span><button class="small ghost" id="skipnote">Skip intro</button></div>${card}${isTv() ? '' : reacts()}`); roomSfx('open', { emphasis: 'strong' });
   $('#go') && ($('#go').onclick = () => post('go', { room: me.room, token: me.token }));
   timer(s); const k = key;
   hasIntro(g).then(ok => { if (!ok || key !== k) return;
@@ -278,7 +361,7 @@ const introPost = on => S?.phase === 'brief' && post('intro', isTv() ? { room: m
 const watchIntro = g => { if (S?.phase === 'brief' && !isTv()) introPost(true); playIntro(g, () => introPost(false)); };
 function playIntro(g, done = () => {}) {
   closeIntro(); const o = introEl = document.createElement('div'); o.className = 'intro'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', `${GAMES[g].name} intro`);
-  o.innerHTML = `<div class="intro-bar">${gname({ game: g })}<button class="small" data-skip>Skip intro</button></div><video src="/intro/${g}.mp4" playsinline preload="auto"></video><button class="small ghost intro-sound" hidden>🔊 Tap for sound</button>`;
+  o.innerHTML = `<div class="intro-bar">${gname({ game: g })}<button class="small" data-skip>Skip intro</button></div><video src="/intro/${g}.mp4" playsinline preload="auto"></video><button class="small ghost intro-sound" hidden>${ICON.sound}Tap for sound</button>`;
   document.body.append(o);
   const v = o.querySelector('video'), sound = o.querySelector('.intro-sound'), end = () => { if (introEl !== o) return; closeIntro(); done(); };
   v.onended = end; v.onerror = end; o.querySelector('[data-skip]').onclick = end; o.onkeydown = e => e.key === 'Escape' && end();
@@ -298,43 +381,50 @@ function introSync(s) {
   if (isTv() && w.some(p => p.watching === 'tv') && tvAuto !== key) { tvAuto = key; hasIntro(s.game).then(ok => ok && S.phase === 'brief' && playIntro(s.game, () => introPost(false))); }
 }
 const left = s => Math.max(0, (s.endsAt - (Date.now() + skew)) / 1000);
-function timer(s) {
-  const t = () => { const l = Math.ceil(left(s)); $('#t') && ($('#t').textContent = l); document.querySelectorAll('.clock, .drain').forEach(e => e.classList.toggle('low', l <= 5)); };
-  t(); tick = setInterval(t, 250);
+function timer(s) { // the clock, plus everything that hangs off it: 3-2-1 before round 1, ticks and a red edge for the last five seconds
+  let was; const t = () => { const l = Math.ceil(Math.min(left(s), s.phase === 'question' ? s.secs : 999)); if (l === was) return; const first = was === undefined; was = l;
+    const ask = s.phase === 'question', low = ask && l <= 5, typing = ask && !$('.locked');
+    if ($('#t')) $('#t').textContent = l; document.querySelectorAll('.clock, .drain').forEach(e => e.classList.toggle('low', low)); app.classList.toggle('low', low && typing);
+    if (first) return;
+    if (s.phase === 'brief' && l && l <= 3 && !introEl && !$('#clk').hidden) { splat('count', l); roomSfx('select', { emphasis: 'strong' }); buzz(15); }
+    if (low) { roomSfx(l ? 'tap' : 'attention', { emphasis: l > 2 ? 'normal' : 'strong' }); if (typing && !isTv()) buzz(l ? 20 : 120); } };
+  t(); clearInterval(tick); tick = setInterval(t, 100);
 }
 const anim = s => `animation-duration:${s.secs}s;animation-delay:${-(s.secs - left(s))}s`;
 const dots = s => `<div class="dots" aria-label="Round ${s.round} of ${s.total}">${Array.from({ length: s.total }, (_, i) => `<i class="${i < s.round - 1 ? 'past' : i === s.round - 1 ? 'now' : ''}"></i>`).join('')}</div>`;
-const howTo = s => mcq(s.game) ? 'Pick one · faster right answers score more' : s.game === 'face' ? 'Type the name · exact spelling scores most' : s.game === 'logo' ? 'Type the brand · one box per letter' : s.game === 'word' ? 'Make words · longer ones score more' : s.game === 'rang' ? 'Tap every tile of that colour · fast and right wins' : s.game === 'num' ? 'Type your best guess' : s.mode === 'circle' ? 'Circle round · smaller circle, more points' : 'Pin round · closest wins';
+const howTo = s => mcq(s.game) ? 'Pick one. Faster right answers score more.' : s.game === 'face' ? 'Type the name. Exact spelling scores most.' : s.game === 'logo' ? 'Type the brand, one box per letter.' : s.game === 'word' ? 'Make words. Longer ones score more.' : s.game === 'rang' ? 'Tap every tile of that colour. Fast and right wins.' : s.game === 'num' ? 'Type your best guess.' : s.mode === 'circle' ? 'Circle round. Smaller circle, more points.' : 'Pin round. Closest wins.';
 // Asli Rang Dikhao grid; with targets it's the reveal (real tiles stay lit, decoys fade)
 const grid = (tiles, cols, hits) => `<div class="swatches${hits ? ' done' : ''}" style="--c:${cols}">${tiles.map((c, i) => `<b data-k="${i}" style="background:${c}"${hits?.includes(i) ? ' class="hit"' : ''}></b>`).join('')}</div>`;
 const optTiles = s => `<div class="opts">${s.options.map((o, i) => `<div class="opt o${i}"><b>${LETTERS[i]}</b><span>${esc(o)}</span></div>`).join('')}</div>`;
+const bare = s => s.game === 'num' || s.game === 'face' || (s.game === 'map' && !s.img); // a question that is only words: the TV keeps the game's art behind it
 function promptBlock(s) {
-  if (mcq(s.game)) return `<div class="card prompt clue panel g-${s.game} rise"><span class="label">${GAMES[s.game].name}</span><h2>${esc(s.prompt)}</h2></div>`;
-  if (s.game === 'rang') return `<div class="card prompt panel g-rang rangq rise"><h2>${esc(s.prompt)}</h2>${grid(s.tiles, s.cols)}</div>`;
-  if (s.game === 'word') return `<div class="card prompt panel g-word wordq rise"><span class="label">${esc(s.prompt)}</span><div class="rack">${s.letters.map(c => `<b>${esc(c)}</b>`).join('')}</div>${isTv() ? '<p class="muted">3+ letters a word. Use every letter for a +300 bonus.</p>' : ''}</div>`;
-  if (s.game === 'logo') return `<div class="card prompt panel g-logo logoq rise"><span class="label">Whose logo is this?</span><img src="${esc(s.img)}" alt="Logo with the name wiped off">${isTv() ? boxes(s.blanks) : ''}</div>`;
-  if (s.game === 'face') return `<div class="card prompt clue panel g-face rise"><span class="label">Who’s this?</span><h2>${esc(s.prompt)}</h2></div>`;
-  if (s.game === 'num') return `<div class="card prompt panel g-num rise"><span class="label">Type a number on your phone</span><h2>${esc(s.prompt)}${s.unit ? ` <span class="label">(${esc(s.unit)})</span>` : ''}</h2></div>`;
+  if (mcq(s.game)) return `<div class="card prompt clue rise"><h2>${esc(s.prompt)}</h2></div>`;
+  if (s.game === 'rang') return `<div class="card prompt rangq rise"><h2>${esc(s.prompt)}</h2>${grid(s.tiles, s.cols)}</div>`;
+  if (s.game === 'word') return `<div class="card prompt wordq rise"><span class="label">${esc(s.prompt)}</span><div class="rack">${s.letters.map(c => `<b>${esc(c)}</b>`).join('')}</div>${isTv() ? '<p class="muted">3+ letters a word. Use every letter for a +300 bonus.</p>' : ''}</div>`;
+  if (s.game === 'logo') return `<div class="card prompt logoq rise"><span class="label">Whose logo is this?</span><img src="${esc(s.img)}" alt="Logo with the name wiped off">${isTv() ? boxes(s.blanks) : ''}</div>`;
+  if (s.game === 'face') return `<div class="card prompt clue rise"><h2>${esc(s.prompt)}</h2></div>`;
+  if (s.game === 'num') return `<div class="card prompt rise"><h2>${esc(s.prompt)}${s.unit ? ` <span class="label">(${esc(s.unit)})</span>` : ''}</h2></div>`;
   const q = s.photoOnly ? 'Where is this?' : `Where is ${esc(s.prompt)}?`;
-  return s.img ? `<div class="photo"><img src="${esc(s.img)}" alt=""><h2>${q}</h2></div>` : `<div class="card prompt panel g-map rise"><h2>${q}</h2></div>`;
+  return s.img ? `<div class="photo"><img src="${esc(s.img)}" alt=""><h2>${q}</h2></div>` : `<div class="card prompt rise"><h2>${q}</h2></div>`;
 }
 // photo failed to load: turn the photo box into a plain question card (and name the place on photo-only rounds)
-const photoFallback = s => { const im = $('.photo img'); if (im) im.onerror = () => { const ph = $('.photo'); im.remove(); ph.className = 'card prompt panel g-map'; ph.querySelector('h2').textContent = `Where is ${s.prompt}?`; }; };
+const photoFallback = s => { const im = $('.photo img'); if (im) im.onerror = () => { const ph = $('.photo'); im.remove(); ph.className = 'card prompt'; ph.querySelector('h2').textContent = `Where is ${s.prompt}?`; }; };
 
 function question(s) {
+  if (left(s) > s.secs + .3) { splat('card', s.round === s.total ? 'Last round!' : `Round ${s.round}`, s.game === 'map' ? (s.mode === 'circle' ? 'Circle round' : 'Pin round') : s.round === s.total ? 'Make it count' : `of ${s.total}`); roomSfx('navigate', { emphasis: 'strong' }); buzz(25); }
   if (isTv()) {
-    html(`<div class="topbar g-${s.game} rise">${gname(s)}${dots(s)}<span class="pill">${howTo(s)}</span><span class="clock"><b id="t"></b><small>sec</small></span>${lobbyInline()}</div><div class="drain"><i style="${anim(s)}"></i></div>
-      <div class="ask">${mcq(s.game) ? `<div class="stack">${promptBlock(s)}${optTiles(s)}</div>` : promptBlock(s)}<aside class="card stack rise" style="--d:.1s"><div class="row"><h2>Leaderboard</h2><span class="muted"><span id="count"></span> ${s.game === 'word' ? 'scoring' : 'locked'}</span></div>${LB('col')}<p class="muted">${s.game === 'word' ? 'Keep the words coming. The round ends when the clock hits zero.' : 'The answer shows the moment everyone locks in.'}</p></aside></div>`);
-    photoFallback(s); if (s.game === 'rang') fx(m => m.tiles3d($('.swatches'), { tiles: s.tiles, cols: s.cols })).catch(() => {});
+    html(`${bare(s) ? scene(s.game, 'dim') : ''}<div class="topbar">${gname(s)}${dots(s)}<span class="pill">${howTo(s)}</span><span class="clock"><b id="t"></b><small>sec</small></span>${lobbyInline()}</div><div class="drain"><i style="${anim(s)}"></i></div>
+      <div class="ask">${mcq(s.game) ? `<div class="stack">${promptBlock(s)}${optTiles(s)}</div>` : promptBlock(s)}<aside class="card stack rise" style="--d:.1s"><div class="row"><h2>Leaderboard</h2><span class="muted"><span id="count"></span> ${s.game === 'word' ? 'scoring' : 'locked'}</span></div>${LB('col')}<p class="muted" id="slow">${s.game === 'word' ? 'Keep the words coming. The round ends when the clock hits zero.' : 'The answer shows the moment everyone locks in.'}</p></aside></div>`);
+    photoFallback(s); if (s.game === 'rang') fx(m => m.tiles3d($('.swatches'), { tiles: s.tiles, cols: s.cols, wait: app.classList.contains('lead') ? 1.1 : 0 })).catch(() => {});
     return timer(s);
   }
   if (mine()?.answered && s.game !== 'word') return lockedView(); // Shabdkhoj: keep adding words until the buzzer // already answered this round (refreshed / reconnected)
   // phone: online players also need the prompt, same-room players look at the host screen
-  const ask = online() || s.game === 'word' || s.game === 'rang' ? promptBlock(s) : `<h1 class="rise" style="font-size:28px">${mcq(s.game) ? 'Read the question on the host screen' : s.game === 'face' ? 'Who’s this? The clue’s on the big screen' : s.game === 'logo' ? 'Whose logo? Eyes on the big screen' : s.game === 'num' ? esc(s.prompt) : s.photoOnly ? 'Where’s the place on the host screen?' : `Where is ${esc(s.prompt)}?`}</h1>`;
+  const ask = online() || s.game === 'word' || s.game === 'rang' ? promptBlock(s) : `<h1 class="rise askline">${mcq(s.game) ? 'Read the question on the host screen' : s.game === 'face' ? 'Who’s this? The clue’s on the big screen' : s.game === 'logo' ? 'Whose logo? Eyes on the big screen' : s.game === 'num' ? esc(s.prompt) : s.photoOnly ? 'Where’s the place on the host screen?' : `Where is ${esc(s.prompt)}?`}</h1>`;
   const short = mcq(s.game) ? GAMES[s.game].name : s.game === 'face' ? 'Pehchaan Kaun' : s.game === 'logo' ? 'Brand Baaja' : s.game === 'word' ? 'Shabdkhoj' : s.game === 'rang' ? 'Asli Rang Dikhao' : s.game === 'num' ? 'Andaaza' : s.mode === 'circle' ? 'Circle round' : 'Pin round';
-  const top = `${LB()}<div class="qbar"><span class="label">Round ${s.round}/${s.total} · ${short}</span><span style="display:flex;gap:8px;align-items:center;flex-shrink:0">${isHost() ? '<button class="small ghost" id="lobby">Lobby</button>' : ''}<b id="t" class="secs" aria-label="seconds left"></b></span></div><div class="drain"><i style="${anim(s)}"></i></div>${ask}`;
+  const top = `${LB()}<div class="qbar"><span class="label">${short}, ${s.round} of ${s.total}</span><span class="qtools">${isHost() ? '<button class="small ghost" id="lobby">Lobby</button>' : ''}${sndBtn()}<b id="t" class="secs" aria-label="seconds left"></b></span></div><div class="drain"><i style="${anim(s)}"></i></div>${ask}`;
   if (mcq(s.game)) {
-    html(`${top}<div class="opts pick">${s.options.map((o, i) => `<button class="opt o${i}" data-pick="${i}"><b>${LETTERS[i]}</b><span>${esc(o)}</span></button>`).join('')}</div>`);
+    html(`${top}<div class="opts pick-one">${s.options.map((o, i) => `<button class="opt o${i}" data-pick="${i}"><b>${LETTERS[i]}</b><span>${esc(o)}</span></button>`).join('')}</div>`);
     document.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { guess = +b.dataset.pick; b.classList.add('chosen'); submit(); });
   } else if (s.game === 'face') {
     html(`${top}<form id="f" class="stack rise" style="--d:.1s"><input id="g" type="text" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="words" enterkeyhint="send" maxlength="60" placeholder="Who is it?" aria-label="Celebrity name" required><button>Lock it in</button></form>`);
@@ -343,21 +433,22 @@ function question(s) {
   } else if (s.game === 'rang') { // tap to pick (tap again to drop); locks in by itself once you've picked as many as there are
     html(`${top}<div class="row"><span class="muted" id="tally">0 of ${s.count} picked</span><button class="small" id="s" type="button" disabled>Lock it in</button></div>`);
     const pick = new Set();
-    document.querySelectorAll(".swatches b").forEach(t => t.onclick = () => { const k = +t.dataset.k; pick.has(k) ? pick.delete(k) : pick.add(k); t.classList.toggle('on'); buzz(10);
+    document.querySelectorAll(".swatches b").forEach(t => t.onclick = () => { const k = +t.dataset.k; const on = !pick.has(k); on ? pick.add(k) : pick.delete(k); t.classList.toggle('on'); buzz(10); sfx('toggle', { direction: on ? 'forward' : 'back' });
       guess = pick.size ? [...pick] : null; $('#tally').textContent = `${pick.size} of ${s.count} picked`; $('#s').disabled = !pick.size; if (pick.size === s.count) submit(); });
     $('#s').onclick = submit;
-    fx(m => m.tiles3d($('.swatches'), { tiles: s.tiles, cols: s.cols, interactive: true })).catch(() => {});
+    fx(m => m.tiles3d($('.swatches'), { tiles: s.tiles, cols: s.cols, interactive: true, wait: app.classList.contains('lead') ? 1.1 : 0 })).catch(() => {});
   } else if (s.game === 'word') { // tap tiles or type; each word is checked as soon as you add it
     html(`${top}<form id="f" class="wordin rise" style="--d:.1s"><input id="g" type="text" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="characters" enterkeyhint="send" maxlength="12" placeholder="Type a word" aria-label="Your word"><button>Add</button></form>
-      <div class="row"><button class="small ghost" id="mix" type="button">Shuffle</button><button class="small ghost" id="clr" type="button">Clear</button><span class="muted" id="tally">0 words · 0 pts</span></div><div class="found" id="found"></div>`);
+      <div class="row"><button class="small ghost" id="mix" type="button">Shuffle</button><button class="small ghost" id="clr" type="button">Clear</button><span class="muted" id="tally">0 words, 0 pts</span></div><div class="found" id="found"></div>`);
     const g = $('#g'), found = [];
     document.querySelectorAll('.rack b').forEach(t => t.onclick = () => { g.value += t.textContent; g.focus(); });
     $('#mix').onclick = () => { const k = $('.rack'); [...k.children].sort(() => Math.random() - .5).forEach(t => k.append(t)); };
     $('#clr').onclick = () => { g.value = ''; g.focus(); };
     $('#f').onsubmit = async e => { e.preventDefault(); const w = g.value.trim(); if (!w) return; g.value = '';
       const r = await post('answer', { room: me.room, id: me.id, secret: me.secret, guess: w }, 2);
+      if (r.error) { sfx('error', { emphasis: 'subtle' }); buzz([20, 40, 20]); g.classList.remove('no'); void g.offsetWidth; g.classList.add('no'); }
       if (r.error) return toast({ 'not a word': `“${w}” isn’t in our dictionary`, letters: 'Those letters aren’t all in the jumble', 'too short': 'Words need 3 letters or more', already: 'You’ve got that one already', 'team has it': 'Your teammate beat you to it', 'not now': 'Time’s up for this round' }[r.error] || 'That didn’t go through. Try again.');
-      found.unshift(r); buzz(15); $('#tally').textContent = `${found.length} word${found.length > 1 ? 's' : ''} · ${fmt(found.reduce((t, x) => t + x.points, 0))} pts`;
+      found.unshift(r); buzz(15); sfx(r.points >= 500 ? 'success' : 'ready', { emphasis: r.points >= 500 ? 'strong' : 'normal' }); $('#tally').textContent = `${found.length} word${found.length > 1 ? 's' : ''}, ${fmt(found.reduce((t, x) => t + x.points, 0))} pts`;
       $('#found').innerHTML = found.map(x => `<span class="${x.points >= 500 ? 'big' : ''}">${esc(x.word)} <b>+${x.points}</b></span>`).join(''); };
     if (!coarse()) g.focus();
   } else if (s.game === 'logo') { // letter boxes fill left to right as you type; a see-through input over them brings up the keyboard
@@ -375,17 +466,17 @@ function question(s) {
   } else {
     const circle = s.mode === 'circle';
     html(`${top}<div id="m" class="map rise" style="--d:.08s"></div>
-      ${circle ? `<div class="card slider"><label for="r" class="row"><span>Circle · <span id="rl">300</span> km</span><span class="accent" id="rp">up to 700 pts</span></label><input id="r" type="range" min="25" max="1000" step="25" value="300"></div>` : ''}
+      ${circle ? `<div class="card slider"><label for="r" class="row"><span>Circle, <span id="rl">300</span> km</span><span class="accent" id="rp">up to 700 pts</span></label><input id="r" type="range" min="25" max="1000" step="25" value="300"></div>` : ''}
       <button id="s" disabled>${circle ? 'Tap the map, then lock it in' : 'Tap the map to drop your pin'}</button>`);
     photoFallback(s);
     const m = L.map('m', { zoomControl: false, attributionControl: true, zoomSnap: .25 }).fitBounds(INDIA, { padding: [6, 6] }); maps.push(m);
     addStates(m, true); m.attributionControl.addAttribution('Boundaries: india-maps-data');
     let pin, ring;
     const upd = () => { if (!pin) return; guess = { ...pin.getLatLng(), radius: circle ? +$('#r').value : undefined };
-      if (circle) { ring ? ring.setLatLng(guess).setRadius(guess.radius * 1000) : (ring = L.circle(guess, { radius: guess.radius * 1000, color: '#FF8A3D', weight: 3, fillOpacity: .2 }).addTo(m)); }
+      if (circle) { ring ? ring.setLatLng(guess).setRadius(guess.radius * 1000) : (ring = L.circle(guess, { radius: guess.radius * 1000, color: '#C83A21', weight: 3, fillOpacity: .18 }).addTo(m)); }
       $('#s').disabled = false; $('#s').textContent = 'Lock it in'; };
-    m.on('click', e => { pin ? pin.setLatLng(e.latlng) : (pin = L.marker(e.latlng, { icon: pinIcon() }).addTo(m)); buzz(15); upd(); });
-    if (circle) $('#r').oninput = () => { const v = +$('#r').value; $('#rl').textContent = v; $('#rp').textContent = `up to ${Math.max(100, 1000 - v)} pts`; upd(); };
+    m.on('click', e => { pin ? pin.setLatLng(e.latlng) : (pin = L.marker(e.latlng, { icon: pinIcon() }).addTo(m)); buzz(15); sfx('tap', { emphasis: 'strong' }); upd(); });
+    let rv = 300; if (circle) $('#r').oninput = () => { const v = +$('#r').value; sfx('select', { emphasis: 'subtle', direction: v > rv ? 'forward' : 'back' }); rv = v; $('#rl').textContent = v; $('#rp').textContent = `up to ${Math.max(100, 1000 - v)} pts`; upd(); };
     $('#s').onclick = submit;
   }
   timer(s);
@@ -402,88 +493,149 @@ async function submit() {
   }
   lockedView();
 }
+const TAUNTS = ['No take-backs.', 'Bold choice. Let’s see.', 'Now act innocent.', 'Poker face, please.', 'You sound very sure.'];
 function lockedView() {
-  clearInterval(tick); maps.forEach(m => m.remove()); maps = []; buzz(40); app.classList.remove('fit');
-  html(`${LB()}${lobbyBtn()}<div class="locked"><div class="check">${CHECK}</div><h1>Locked in!</h1>
-    <p class="muted">${online() ? 'Waiting for the slowpokes…' : 'Now act innocent. Eyes on the big screen.'}</p></div>${online() ? `<div class="row"><span class="label">Answered</span><span class="muted" id="count"></span></div>${pills()}` : ''}`);
-  syncChips($('#pills'), S.players, true); syncBoard();
+  clearInterval(tick); maps.forEach(m => m.remove()); maps = []; buzz([30, 30, 60]); sfx('success', { emphasis: 'subtle' }); app.classList.remove('fit', 'lead', 'low');
+  html(`${LB()}${lobbyBtn('<b id="t" class="secs" aria-label="seconds left"></b>')}<div class="locked">${LOCK('shut')}<h1>Locked in!</h1>
+    <p class="muted">${TAUNTS[S.round % TAUNTS.length]}${online() ? '' : ' Eyes on the big screen.'}</p></div>
+    <div class="row"><span class="label" id="slow">${S.players.length > 1 ? 'You’re the first one in!' : 'Answered'}</span><span class="muted" id="count"></span></div>${pills()}${reacts()}`);
+  syncChips($('#pills'), S.players, true); syncBoard(); news(null, S); timer(S); $('#lobby') && ($('#lobby').onclick = () => post('lobby', { room: me.room, token: me.token }));
+  $('#count').textContent = `${S.players.filter(p => p.answered).length} / ${S.players.length}`;
 }
 
+// one player's result in a few words, for the leaderboard rows and the result cards
+function detail(s, x) { const r = s.reveal;
+  return s.game === 'rang' ? `${x.guess.filter(k => r.targets.includes(k)).length} of ${r.targets.length} found${x.guess.some(k => !r.targets.includes(k)) ? `, ${x.guess.filter(k => !r.targets.includes(k)).length} wrong` : ''}, ${(x.ms / 1000).toFixed(1)}s` : s.game === 'word' ? `${x.guess.length} word${x.guess.length === 1 ? '' : 's'}${x.guess.length ? ': ' + x.guess.join(', ') : ' (team points)'}` : mcq(s.game) ? (x.exact ? `right in ${(x.ms / 1000).toFixed(1)}s` : `picked “${x.guess}”`) : typed(s.game) ? (x.exact ? 'spelled perfectly' : `typed “${x.guess}”`) : s.game === 'map' ? `${fmt(x.err)} km off${x.guess.radius ? `, ${Math.round(x.guess.radius)} km circle` : ''}` : x.exact ? 'bang on! +200' : `off by ${fmt(x.err)}`; }
+// The reveal plays in three beats, the same on every screen: suspense (everyone's guesses, no answer yet), the answer and the points,
+// then the leaderboard moves. Anything marked .late stays hidden until the answer lands. SUSPENSE = seconds before that.
+const SUSPENSE = { map: 2.2, num: 1.6, dahi: 1.8, kbq: 1.8, rang: 1.2, word: 1, face: 1.1, logo: 1.1 };
 function reveal(s) {
-  const r = s.reveal, map = s.game === 'map', word = s.game === 'word', rang = s.game === 'rang', face = typed(s.game), logo = s.game === 'logo', dahi = mcq(s.game), you = r.results.find(x => x.id === me.id);
-  // host screen keeps pace with the phones: everything is in place within about half a second
-  const head = dahi ? `<h2 class="rise" style="font-size:clamp(24px,2vw + 12px,40px);line-height:1.1">${esc(s.prompt)}</h2>`
+  const r = s.reveal, map = s.game === 'map', word = s.game === 'word', rang = s.game === 'rang', face = typed(s.game), logo = s.game === 'logo', dahi = mcq(s.game), you = r.results.find(x => x.id === me.id), sus = still ? 0 : SUSPENSE[s.game];
+  const head = dahi ? `<h2>${esc(s.prompt)}</h2>`
     : rang ? `<p class="muted center rise">The real ${esc(r.name.toLowerCase())} tiles</p>`
-    : word ? `<p class="muted center rise">Longest word</p><h1 class="big slam center">${esc(r.name.toUpperCase())}</h1>`
-    : logo ? `<div class="logoshow rise"><img src="${esc(r.img)}" alt="" onerror="this.remove()"></div><h1 class="big slam center">${esc(r.name)}</h1>`
-    : face ? `<p class="muted center rise">It was…</p><h1 class="big slam">${esc(r.name)}</h1>`
-    : map ? `<h1 class="big slam">${esc(r.name)}</h1>` : `<p class="muted center rise">${esc(s.prompt)}</p><div class="answer slam">${fmt(r.answer)}${r.unit ? `<small> ${esc(r.unit)}</small>` : ''}</div>`;
-  const fact = word ? (r.missed?.length ? `<div class="fact rise" style="--d:.2s"><p><span class="label">Also hiding in there</span><br>${esc(r.missed.join(', '))}</p></div>` : '') : r.fact ? `<div class="fact rise" style="--d:.2s">${r.img && !face ? `<img src="${esc(r.img)}" alt="" onerror="this.remove()">` : ''}<p><span class="label">${s.game === 'face' ? 'The clue' : s.game === 'dahi' ? 'Here’s the trick' : 'Did you know?'}</span><br>${esc(r.fact)}</p></div>` : '';
-  const detail = x => rang ? `${x.guess.filter(k => r.targets.includes(k)).length} of ${r.targets.length} found${x.guess.some(k => !r.targets.includes(k)) ? ` · ${x.guess.filter(k => !r.targets.includes(k)).length} wrong` : ''} · ${(x.ms / 1000).toFixed(1)}s` : word ? `${x.guess.length} word${x.guess.length === 1 ? '' : 's'}${x.guess.length ? ': ' + x.guess.join(', ') : ' (team points)'}` : dahi ? (x.exact ? `right in ${(x.ms / 1000).toFixed(1)}s` : `picked “${x.guess}”`) : face ? (x.exact ? 'spelled perfectly' : `typed “${x.guess}”`) : map ? `${fmt(x.err)} km off${x.guess.radius ? ` · ${Math.round(x.guess.radius)} km circle` : ''}` : x.exact ? 'bang on! +200' : `off by ${fmt(x.err)}`;
-  const cards = r.results.length ? `<div class="results">${r.results.map((x, i) => `<div class="res rise ${i === 0 && x.points ? 'best' : ''}" style="--d:${.25 + i * .05}s"><b>${esc(x.name + (x.team ? ' · ' + x.team : ''))}</b><span class="pts" data-count="${x.points}" data-prefix="+">+0</span><small>${esc(detail(x))}</small></div>`).join('')}</div>` : '<p class="card center muted">Nobody answered!</p>';
-  const board = dahi ? `<div class="opts">${r.options.map((o, i) => `<div class="opt o${i} ${i === r.right ? 'right' : 'wrong'} rise" style="--d:${.05 + i * .04}s"><b>${i === r.right ? '✓' : LETTERS[i]}</b><span>${esc(o)}<small>${esc(r.picks[i].join(', '))}</small></span></div>`).join('')}</div>` : '';
+    : word ? `<p class="muted center rise">Longest word</p><h1 class="rack won slam late" aria-label="${esc(r.name)}">${[...r.name.toUpperCase()].map(c => `<b aria-hidden="true">${esc(c)}</b>`).join('')}</h1>`
+    : logo ? `<div class="logoshow rise"><img src="${esc(s.img || r.img)}" data-full="${esc(r.img)}" alt="" onerror="this.remove()"></div><h1 class="big slam late center">${esc(r.name)}</h1>`
+    : face ? `<p class="muted center rise">It was…</p><h1 class="big slam late">${esc(r.name)}</h1>`
+    : map ? `<h1 class="big place slam${s.photoOnly ? ' late' : ''}">${esc(r.name)}</h1>` : `<p class="muted center rise">${esc(s.prompt)}</p><div class="answer"><span data-count="${r.answer}" data-ms="${sus * 1000}">0</span>${r.unit ? `<small> ${esc(r.unit)}</small>` : ''}</div>`;
+  const fact = word ? (r.missed?.length ? `<div class="fact rise late" style="--d:.5s"><p><span class="label">Also hiding in there</span><br>${esc(r.missed.join(', '))}</p></div>` : '') : r.fact ? `<div class="fact rise late" style="--d:.5s">${r.img && !face ? `<img src="${esc(r.img)}" alt="" onerror="this.remove()">` : ''}<p><span class="label">${s.game === 'face' ? 'The clue' : s.game === 'dahi' ? 'Here’s the trick' : 'Did you know?'}</span><br>${esc(r.fact)}</p></div>` : '';
+  const none = r.results.length ? '' : '<p class="card center muted">Nobody answered!</p>', n = r.results.length;
+  const cards = none || `<div class="results">${r.results.map((x, i) => `<div class="res rise late ${i === 0 && x.points ? 'best' : ''}" style="--d:${(.15 + (n - 1 - i) * Math.min(.15, .9 / n)).toFixed(2)}s"><b>${esc(x.name + (x.team ? `, ${x.team}` : ''))}</b><span class="pts" data-count="${x.points}" data-prefix="+">+0</span><small>${esc(detail(s, x))}</small></div>`).join('')}</div>`; // last place first, the round's winner last
+  const wrong = [1.25, .85, .45]; // the wrong options drop out one by one
+  const board = dahi ? `<div class="opts">${r.options.map((o, i) => `<div class="opt o${i} ${i === r.right ? 'right' : 'wrong'}" style="--o:${i === r.right ? 0 : wrong.pop()}s"><b data-l="${LETTERS[i]}">${i === r.right ? CHECK : LETTERS[i]}</b><span>${esc(o)}<small>${esc(r.picks[i].join(', '))}</small></span></div>`).join('')}</div>` : '';
   const middle = map ? '<div id="m" class="map rise"></div>' : rang ? grid(r.tiles, r.cols, r.targets) : face || word ? '' : dahi ? board : scale(r), full = `${head}${middle}${fact}${cards}`;
-  const bar = `<div class="topbar g-${s.game} rise">${gname(s)}<span class="muted">Round ${s.round} of ${s.total}</span><span class="clock"><small>Next question in a few seconds</small></span>${lobbyInline()}</div>`;
-  if (isTv()) html(`${bar}<div class="split"><div class="card stack stage">${head}${middle}${fact}</div><aside class="stack scoreboard"><h2>This round</h2>${cards}<h2>Leaderboard</h2>${LB('col')}</aside></div>`);
+  const next = `<div class="drain next"><i style="animation-duration:${left(s)}s"></i></div>`, soon = s.round < s.total ? 'Next question in' : 'Final scores in';
+  held = true; app.classList.add('sus');
+  if (isTv()) html(`${face && !logo || word || s.game === 'num' ? scene(s.game, 'dim deep') : ''}<div class="topbar">${gname(s)}<span class="pill">Round ${s.round} of ${s.total}</span><span class="clock"><small>${soon}</small><b id="t"></b></span>${nextBtn(s)}${lobbyInline()}</div>${next}
+    <div class="split"><div class="card stack stage">${head}${middle}${none}${fact}</div><aside class="stack scoreboard"><h2>Leaderboard</h2>${LB('col')}</aside></div>`);
   else {
-    const p = you?.points ?? 0, tot = mine()?.score ?? 0;
-    const rank = [...S.players].sort((a, b) => b.score - a.score).findIndex(x => x.id === me.id) + 1;
-    html(`${LB()}${lobbyBtn()}<div class="result-panel g-${s.game}">
-      <span class="label rise">${!you ? (word ? 'No words this round' : 'Too slow!') : rang ? (you.exact ? 'Eagle eyes!' : p ? 'Close! A few shades fooled you' : 'Wrong shades!') : word ? (p >= 1000 ? 'Word machine!' : 'Nice haul!') : dahi ? (you.exact ? (s.game === 'kbq' ? 'Spot on!' : 'Brain still intact!') : (s.game === 'kbq' ? 'Oops, wrong one!' : 'Brain = curd!')) : face ? (you.exact ? 'Nailed it! Perfect spelling' : p ? 'So close! Check the spelling' : 'Nope, not this one') : you.exact ? 'Bang on!' : map && you.guess.radius ? (p ? 'Inside your circle!' : 'Missed your circle') : `${detail(you)}`}</span>
-      <div class="points slam ${p ? '' : 'zero'}" style="--d:.15s" data-count="${p}" data-prefix="+">+0</div>
-      <div class="row rise" style="--d:.35s;justify-content:center"><span class="pill">Total ${fmt(tot)}</span><span class="pill rank">#${rank} of ${S.players.length}</span></div>
-      <p class="ans rise" style="--d:.2s">${word ? 'Longest word' : rang ? 'Colour' : 'Answer'}: <b>${esc(word ? r.name.toUpperCase() : map || face || rang ? r.name : dahi ? r.answer : fmt(r.answer) + (r.unit ? ' ' + r.unit : ''))}</b></p></div>
-
-      ${online() ? full : dahi ? board + fact : rang ? middle : fact}`);
-    if (you?.exact || (p && you === r.results[0])) confetti();
+    const p = you?.points ?? 0, tot = mine()?.score ?? 0, place = old => standings(s, old).findIndex(x => x.id === me.id) + 1, rank = place(false), up = place(true) - rank, run = mine()?.streak;
+    html(`${LB()}${lobbyBtn(`${nextBtn(s)}<span class="label nextin">${soon} <b id="t"></b></span>`)}${next}<div class="result-panel ${p ? 'good' : 'bad'}">
+      <span class="label rise late">${!you ? (word ? 'No words this round' : 'Too slow!') : rang ? (you.exact ? 'Eagle eyes!' : p ? 'Close! A few shades fooled you' : 'Wrong shades!') : word ? (p >= 1000 ? 'Word machine!' : 'Nice haul!') : dahi ? (you.exact ? (s.game === 'kbq' ? 'Spot on!' : 'Brain still intact!') : (s.game === 'kbq' ? 'Oops, wrong one!' : 'Brain = curd!')) : face ? (you.exact ? 'Nailed it! Perfect spelling' : p ? 'So close! Check the spelling' : 'Nope, not this one') : you.exact ? 'Bang on!' : map && you.guess.radius ? (p ? 'Inside your circle!' : 'Missed your circle') : `${detail(s, you)}`}</span>
+      <div class="points slam late ${p ? '' : 'zero'}" data-count="${p}" data-prefix="+">+0</div>
+      <div class="row rise late" style="--d:.5s"><span class="pill">Total ${fmt(tot)}</span><span class="pill rank">#${rank} of ${s.players.length}${up > 0 ? ` <i class="mv up" aria-label="up ${up}">${up}</i>` : up < 0 ? ` <i class="mv dn" aria-label="down ${-up}">${-up}</i>` : ''}</span>${run ? `<span class="pill"><i class="fire">${ICON.flame}</i>${run} in a row</span>` : ''}</div>
+      <p class="ans rise late" style="--d:.2s">${word ? 'Longest word' : rang ? 'Colour' : 'Answer'}: <b>${esc(word ? r.name.toUpperCase() : map || face || rang ? r.name : dahi ? r.answer : fmt(r.answer) + (r.unit ? ' ' + r.unit : ''))}</b></p></div>
+      ${reacts()}${online() ? full : dahi ? board + fact : rang ? middle : fact}`);
   }
+  if (logo) new Image().src = r.img;
+  let built; // the 3D map needs a moment to build on slow devices: the beats start once it's up (at most 2.5 s later)
   if (rang && $('.swatches')) fx(m => m.tiles3d($('.swatches'), { tiles: r.tiles, cols: r.cols, hits: r.targets })).catch(() => {});
-  if (map && $('#m')) { const el = $('#m'); fx(m => states().then(st => m.map3d(el, r, st))).catch(() => el.isConnected && leafletReveal(r)); }
+  if (map && $('#m')) { const el = $('#m'); built = fx(m => states().then(st => m.map3d(el, r, st))).catch(() => el.isConnected && leafletReveal(r)); }
+  timer(s); const k = key;
+  Promise.race([built, still || !built ? 0 : wait(2.5)]).then(() => { if (key !== k) return;
+    roomSfx(s.game === 'num' ? 'count' : 'loading', { duration: sus * 1000 }); if (dahi) [.45, .85, 1.25].forEach(x => later(x, () => roomSfx('close', { emphasis: 'subtle', volume: .6 })));
+    later(sus, () => land(s, you)); later(sus + (still ? 0 : 1.7), () => { held = false; syncBoard(); roomSfx('navigate', { emphasis: 'subtle' }); }); });
+}
+// the answer lands: everything held back comes in, and each phone tells its owner how it went
+function land(s, you) {
+  const r = s.reveal, won = !!you?.points, ace = isTv() ? !mcq(s.game) && r.results.some(x => x.exact) : you?.exact || (won && you === r.results[0]);
+  app.classList.remove('sus'); countUp(document.querySelectorAll('.late [data-count], .late[data-count]')); $('.answer')?.classList.add('hit');
+  const im = $('.logoshow img'); if (im) { im.src = im.dataset.full; im.classList.add('pop'); }
+  if (isTv()) sfx(r.results.some(x => x.points) ? 'success' : 'error', { emphasis: 'strong' });
+  else { sfx(won ? 'success' : 'error', { emphasis: ace ? 'strong' : 'normal' }); buzz(ace ? [40, 40, 40, 40, 120] : won ? [40, 50, 80] : 220); }
+  if (ace) confetti();
 }
 function leafletReveal(r) {
   {
     const m = L.map('m'), pts = [[r.answer.lat, r.answer.lng]]; maps.push(m);
     tiles('World_Street_Map').addTo(m); addStates(m, false);
-    L.circleMarker(pts[0], { radius: 12, color: '#1C1A24', weight: 3, fillColor: '#B9E86A', fillOpacity: 1 }).addTo(m).bindTooltip(esc(r.name), { permanent: true });
+    L.circleMarker(pts[0], { radius: 12, color: '#1C1A24', weight: 3, fillColor: '#FFC45C', fillOpacity: 1 }).addTo(m).bindTooltip(esc(r.name), { permanent: true });
     r.results.forEach(x => { const p = [x.guess.lat, x.guess.lng]; pts.push(p);
-      L.marker(p, { icon: pinIcon(x.points ? '#FF8A3D' : '#FF6FA8') }).addTo(m).bindTooltip(esc(x.name), { permanent: true, direction: 'top' }); L.polyline([pts[0], p], { color: '#1C1A24', dashArray: '6', weight: 2 }).addTo(m);
-      if (x.guess.radius) L.circle(p, { radius: x.guess.radius * 1000, color: x.points ? '#2F7A12' : '#C2263B' }).addTo(m); });
+      L.marker(p, { icon: pinIcon(x.points ? '#137A4B' : '#16171F') }).addTo(m).bindTooltip(esc(x.name), { permanent: true, direction: 'top' }); L.polyline([pts[0], p], { color: '#1C1A24', dashArray: '6', weight: 2 }).addTo(m);
+      if (x.guess.radius) L.circle(p, { radius: x.guess.radius * 1000, color: x.points ? '#137A4B' : '#E5273C' }).addTo(m); });
     m.fitBounds(pts, { padding: [40, 40], maxZoom: 7 });
   }
 }
 // number line: answer as a teal beam, guesses alternating below/above
 function scale(r) {
   const vals = [r.answer, ...r.results.map(x => x.guess)], lo = Math.min(...vals), hi = Math.max(...vals), pos = v => 5 + 90 * (v - lo) / (hi - lo || 1);
-  return `<div class="scale"><div class="line"></div><div class="beam" style="left:${pos(r.answer)}%"></div>` +
-    r.results.map((x, i) => `<div class="mark ${i % 2 ? 'up' : 'down'} ${x.exact ? 'hit' : ''}" style="left:${pos(x.guess)}%;--d:${.3 + i * .05}s"><i></i><b>${esc(x.name)}</b><span>${fmt(x.guess)}</span></div>`).join('') + '</div>';
+  return `<div class="scale"><div class="line"></div><div class="beam late" style="left:${pos(r.answer)}%"></div>` +
+    r.results.map((x, i) => `<div class="mark ${i % 2 ? 'up' : 'down'} ${x.exact ? 'hit' : ''}" style="left:${pos(x.guess)}%;--d:${(.1 + i * Math.min(.14, .9 / r.results.length)).toFixed(2)}s"><i></i><b>${esc(x.name)}</b><span>${fmt(x.guess)}</span></div>`).join('') + '</div>';
 }
 
+const AWARDS = { exact: ['Sharpshooter', v => `${v} perfect answer${v > 1 ? 's' : ''}`], fast: ['Fastest thumbs', v => `${(v / 1000).toFixed(1)}s on average`], streak: ['On fire', v => `${v} good rounds in a row`], top: ['Biggest round', v => `${fmt(v)} points in one go`], slow: ['Fashionably late', v => `${(v / 1000).toFixed(1)}s on average`] };
 function final(s) {
-  const board = [...s.players].sort((a, b) => b.score - a.score), rank = board.findIndex(p => p.id === me.id) + 1;
-  const CROWN = '<span class="crown"><svg viewBox="0 0 44 30" aria-hidden="true"><path d="M3 26 6 7l10 9 6-13 6 13 10-9 3 19z"/></svg></span>';
-  const pod = (p, i) => p ? `<div class="pod p${i + 1} g-${['face', 'num', 'map'][i]} pop" style="--d:${[.5, .3, .7][i]}s">${i ? '' : CROWN}<span class="ava">${esc(p.name[0].toUpperCase())}<i>${i + 1}</i></span><b>${esc(p.name)}</b><small>${fmt(p.score)} pts</small></div>` : '<div></div>';
-  const list = `<div class="podium">${pod(board[1], 1)}${pod(board[0], 0)}${pod(board[2], 2)}</div>` + (board.length > 3 ? `<div class="lb col">${board.slice(3).map((p, i) => `<span class="lbi rise" style="--d:${.8 + i * .05}s"><b>${i + 4}</b><span>${esc(p.name)}</span><em>${fmt(p.score)}</em></span>`).join('')}</div>` : '');
-  const again = (isHost() ? `<p class="center muted">Play again?</p>${gameCards()}` : `<p class="center muted">Waiting for ${esc(s.host || 'the host')}…</p>`)
-    + `<div class="card stack sharecard"><span class="label">Tell the group chat</span>${shareBar(location.origin, 'We just played Lock It. Bet you can’t beat us:')}</div>`;
-  if (isTv()) html(`${lobbyBtn()}<h1 class="big slam">${esc(board[0]?.name || 'Nobody')} wins!</h1>${list}${again}`);
-  else html(`${lobbyBtn()}<h1 class="big slam">${rank === 1 ? 'You win!' : '#' + rank}</h1><p class="center muted rise">${fmt(mine()?.score ?? 0)} points</p>${list}${again}`);
-  const pd = $('.podium'); // 3D podium with real confetti; the 2D one stays for screen readers and as the fallback
-  fx(m => { const box = Object.assign(document.createElement('div'), { className: 'podium3d' }); pd.before(box); pd.classList.add('sr-only'); return m.podium3d(box, board); })
-    .catch(() => { $('.podium3d')?.remove(); pd.classList.remove('sr-only'); if (isTv() || rank === 1) confetti(); });
+  const board = [...s.players].sort((a, b) => b.score - a.score), top = board[0]?.score || 0, champs = board.filter(p => p.score === top), rank = board.filter(p => p.score > (mine()?.score ?? 0)).length + 1;
+  const n = Math.min(3, board.length), drop = still ? [0, 0, 0] : [(n - 1) * 1.3 + .4, (n - 2) * 1.3 + .3, .3], WIN = drop[0] + (still ? 0 : 1.75); // third, second, a blank gold pillar, then the lock drops and names the winner
+  const title = !top ? 'Nobody scored. Rematch?' : champs.length > 2 ? 'It’s a tie!' : champs.length === 2 ? `${champs[0].name} & ${champs[1].name} tie!` : `${champs[0].name} wins!`;
+  const at = p => board.findIndex(q => q.score === p.score); // level scores share a place, and joint winners all get a lock
+  // the picture is the rendered pillar; name and score are real text on its front. Winners stay blank until their lock snaps shut
+  const METAL = ['gold', 'silver', 'bronze'], pod = (p, i) => { if (!p) return '<div></div>'; const place = at(p), won = top && !place, img = `<img src="/games/pod-${METAL[place]}${i ? '-s' : ''}.webp" alt="">`;
+    return `<div class="pod p${place + 1} s${i}${won ? ' won' : ''}" style="--d:${drop[i]}s">${won ? '<canvas class="trophy" width="360" height="420" aria-hidden="true"></canvas>' : ''}<div class="pil"><div class="up">${img}<div class="front"><b>${esc(p.name)}</b><small><span data-n="${p.score}">${fmt(p.score)}</span> pts</small><i>${place + 1}</i></div></div></div><div class="mirror" aria-hidden="true"><div class="up">${img}</div></div></div>`; };
+  const stage = `<div class="stagebox" style="--w:${WIN}s"><div class="beams" aria-hidden="true"><i></i><i></i><i></i></div><div class="podium n${n}">${pod(board[1], 1)}${pod(board[0], 0)}${pod(board[2], 2)}</div></div>`,
+    awards = (s.awards?.length ? `<div class="awards late" aria-label="Awards">${s.awards.map((a, i) => { const [name, say] = AWARDS[a.k]; return `<div class="award pop" style="--d:${.6 + i * .25}s">${ICON[a.k === 'streak' ? 'flame' : a.k]}<div><small>${name}</small><b>${esc(a.who.join(' & '))}</b><small>${say(a.v)}</small></div></div>`; }).join('')}</div>` : ''),
+    rest = (board.length > 3 ? `<div class="lb col late">${board.slice(3).map((p, i) => `<span class="lbi rise" style="--d:${.3 + i * .05}s"><b>${at(p) + 1}</b><span>${esc(p.name)}</span><em>${fmt(p.score)}</em></span>`).join('')}</div>` : '');
+  const rematch = isHost() && GAMES[s.game] ? `<button class="small" data-game="${s.game}">Rematch</button>` : '';
+  const again = (isHost() ? `<div class="final-pick stack"><h2>Play again?</h2>${picker()}</div>` : `<p class="center muted">Waiting for ${esc(s.host || 'the host')}…</p>${reacts()}`)
+    + `<div class="card stack sharecard"><h2>Tell the group chat</h2>${shareBar(location.origin, top && champs.length === 1 && GAMES[s.game] ? `${champs[0].name} just won ${GAMES[s.game].name} with ${fmt(top)} points on Lock It. Bet you can’t beat that:` : 'We just played Lock It. Bet you can’t beat us:')}</div>`;
+  app.classList.add('sus');
+  html(`${lobbyBtn(rematch)}<div class="finale"><div class="call"><h1 class="big" id="champ" aria-live="polite">And the winner is…</h1>${isTv() ? '' : `<p class="center muted late rise">${rank === 1 ? 'Take a bow' : `You came #${rank}`}, <span data-count="${mine()?.score ?? 0}">0</span> points</p>`}</div>${stage}${awards}</div>${rest}${again}`);
+  const box = $('.stagebox'), k = key;
+  const crowned = () => { app.classList.remove('sus'); box.classList.add('won'); const h = $('#champ'); h.textContent = isTv() || rank > 1 ? title : champs.length > 1 ? 'You tied for the win!' : 'You win!'; h.style.setProperty('--len', Math.max(...h.textContent.split(' ').map(w => w.length))); h.classList.add('slam');
+    countUp(document.querySelectorAll('.late [data-count]')); roomSfx('success', { emphasis: 'strong' }); later(.35, () => roomSfx('ready', { emphasis: 'strong' }));
+    (s.awards || []).forEach((_, i) => later(.6 + i * .25, () => roomSfx('open', { emphasis: 'subtle' })));
+    if (!isTv()) buzz(rank === 1 ? [60, 40, 60, 40, 60, 40, 240] : 60); if (top && (isTv() || rank === 1)) [0, .9, 2.4].forEach((d, i) => later(d, () => confetti([150, 90, 90][i]))); };
+  const show = () => { if (key !== k) return; // the drum roll speeds up until the winner lands
+    box.classList.add('go'); const E = box.querySelectorAll('.pod');
+    for (const el of E) if (!still && !el.classList.contains('won')) { const c = el.querySelector('[data-n]'); tween(c, 0, +c.dataset.n, 900, '', parseFloat(el.style.getPropertyValue('--d')) * 1000 + 150); }
+    drop.slice(0, n).forEach(d => later(d + .1, () => roomSfx('open', { emphasis: 'strong' }))); for (let t = drop[0] + .7, gap = .16; t < WIN - .3 && !still; t += gap, gap = Math.max(.05, gap * .86)) later(t, () => roomSfx('select', { emphasis: 'subtle' }));
+    trophies(box.querySelectorAll('.trophy'), WIN); later(WIN, crowned); };
+  const fit = () => { for (const b of box.querySelectorAll('.front b')) { const k = () => b.parentElement.clientWidth * .9 / b.offsetWidth; b.style.cssText = ''; if (k() < 1) b.style.fontStretch = '80%'; if (k() < 1) b.style.setProperty('--fit', k()); } }; fit(); document.fonts?.ready.then(fit); // long names: narrower letters first, then smaller
+  // start when the art is in (or after 1.5 s without it: the names still show on plain colour)
+  Promise.race([Promise.all([...box.querySelectorAll('img')].map(i => i.decode().catch(() => {})).concat(LOCKSHEET().decode().catch(() => {}))), new Promise(r => setTimeout(r, 1500))]).then(show);
 }
 
-function countUp() {
-  document.querySelectorAll('[data-count]').forEach(el => {
-    const to = +el.dataset.count, pre = el.dataset.prefix || '', delay = parseFloat(getComputedStyle(el.closest('[style*="--d"]') || el).getPropertyValue('--d')) || 0;
-    const t0 = performance.now() + delay * 1000 + 100, step = t => { const k = Math.min(1, Math.max(0, (t - t0) / 600)); el.textContent = pre + fmt(Math.round(to * (1 - (1 - k) ** 3))); if (k < 1) requestAnimationFrame(step); };
-    requestAnimationFrame(step);
-  });
+// roll a number from one value to another; the last frame always shows the exact value
+function tween(el, from, to, ms, pre = '', hold = 0) {
+  const t0 = performance.now() + hold, step = t => { const k = still ? 1 : Math.min(1, Math.max(0, (t - t0) / ms)); el.textContent = pre + fmt(k < 1 ? Math.round(from + (to - from) * (1 - (1 - k) ** 3)) : to); if (k < 1 && el.isConnected) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
 }
-function confetti() {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const box = Object.assign(document.createElement('div'), { className: 'confetti' });
-  box.innerHTML = Array.from({ length: 40 }, () => `<i style="left:${Math.random() * 100}vw;background:${['#FF8A3D', '#4DA3FF', '#FF6FA8', '#B9E86A', '#1C1A24'][Math.random() * 5 | 0]}; animation-delay:${Math.random() * .8}s; animation-duration:${2 + Math.random() * 1.5}s"></i>`).join('');
-  app.append(box); setTimeout(() => box.remove(), 4500);
+function countUp(els) {
+  for (const el of els) tween(el, 0, +el.dataset.count, +el.dataset.ms || 700, el.dataset.prefix, el.dataset.ms ? 0 : 1000 * (parseFloat(getComputedStyle(el.closest('[style*="--d"]') || el).getPropertyValue('--d')) || 0) + 100);
+}
+// the gold lock, pre-rendered: frames 0-5 close the shackle, 6-29 turn it from -30 to 30 degrees (6 x 5 sheet of 360 x 420)
+let sheet; const LOCKSHEET = () => { if (!sheet) { sheet = new Image(); sheet.src = '/games/pod-lock.webp'; } return sheet; };
+function trophies(els, win) {
+  if (!els.length) return; const t0 = performance.now(), im = LOCKSHEET(), cx = [...els].map(c => c.getContext('2d'));
+  const put = (x, f, a) => { x.globalAlpha = a; x.drawImage(im, f % 6 * 360, (f / 6 | 0) * 420, 360, 420, 0, 0, 360, 420); };
+  const step = now => { if (!els[0].isConnected) return; const t = still ? 1 : (now - t0) / 1000 - win; // t = 0: the shackle clicks home
+    if (im.complete && im.naturalWidth && t > -.6) for (const x of cx) { x.clearRect(0, 0, 360, 420);
+      if (t < .1 || still) put(x, still ? 5 : Math.max(0, Math.min(5, Math.round((t + .1) / .2 * 5))), 1);
+      else { const f = 17.5 + 11.5 * Math.sin((t - .1) * .9) * Math.min(1, (t - .1) / 1.2), i = f | 0, m = f - i; put(x, i, 1); if (m > .04 && i < 29) put(x, i + 1, m); } } // blend neighbouring frames: a smooth turn from few pictures
+    if (!still) requestAnimationFrame(step); };
+  im.complete ? requestAnimationFrame(step) : im.addEventListener('load', () => requestAnimationFrame(step));
+}
+// paper confetti: two cannons at the sides, then it flutters down. One canvas, gone by itself
+function confetti(n = 60) {
+  if (still) return;
+  const c = Object.assign(document.createElement('canvas'), { className: 'confetti' }), W = c.width = innerWidth, H = c.height = innerHeight, x = c.getContext('2d'), u = Math.min(W, H) / 100, cs = getComputedStyle(document.documentElement), R = Math.random; c.setAttribute('aria-hidden', 'true');
+  const cols = ['--pop-a', '--pop-b', '--pop-c', '--pop-d', '--gold', '--ink'].map(v => cs.getPropertyValue(v)), P = Array.from({ length: n }, (_, i) => { const s = i % 2 ? 1 : -1, z = .6 + R() * R() * 1.5; // z: near pieces are bigger and faster
+    return { x: s < 0 ? -2 * u : W + 2 * u, y: H * (.55 + R() * .25), vx: -s * W * (.25 + R() * .95), vy: -H * (.75 + R() * .95), z, w: u * (1 + R()) * z, h: u * (1.5 + R()) * z, a: R() * 6, va: (R() - .5) * 7, f: R() * 6, vf: 5 + R() * 9, col: cols[i % 6], d: R() * .18 }; });
+  document.body.append(c); let last = performance.now(), age = 0;
+  const step = now => { const dt = Math.min(.04, (now - last) / 1000); last = now; age += dt; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W, H); let live = 0;
+    for (const p of P) { if (age < p.d) { live++; continue; } const drag = Math.exp(-2.3 * dt); p.vx *= drag; p.vy = p.vy * drag + H * 1.05 * dt * (.7 + p.z * .3); p.f += p.vf * dt; p.a += p.va * dt * .6; p.x += (p.vx + Math.sin(p.f * .5) * 9 * u) * dt; p.y += p.vy * dt; if (p.y > H + 5 * u) continue; live++;
+      const k = Math.cos(p.f), s = Math.sin(p.a), o = Math.cos(p.a); x.setTransform(o, s, -s * k, o * k, p.x, p.y); x.fillStyle = p.col; x.globalAlpha = k > 0 ? 1 : .62; x.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); }
+    live && age < 9 ? requestAnimationFrame(step) : c.remove(); };
+  requestAnimationFrame(step);
 }
 
 // ---------- start ----------

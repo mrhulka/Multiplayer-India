@@ -7,20 +7,40 @@ import leafletJs from '../public/vendor/leaflet.js';
 import leafletCss from '../public/vendor/leaflet.css';
 import qrJs from '../public/vendor/qrcode.js';
 import threeJs from '../public/vendor/three.js';
+import cueJs from '../public/vendor/cuelume.js';
+import monaSans from '../public/vendor/mona-sans.woff2';
 import fx3d from '../public/fx3d.js';
-const VENDOR = { 'leaflet.js': [leafletJs, 'application/javascript'], 'leaflet.css': [leafletCss, 'text/css'], 'qrcode.js': [qrJs, 'application/javascript'], 'three.js': [threeJs, 'application/javascript'] };
+const VENDOR = { 'leaflet.js': [leafletJs, 'application/javascript'], 'leaflet.css': [leafletCss, 'text/css'], 'qrcode.js': [qrJs, 'application/javascript'], 'three.js': [threeJs, 'application/javascript'], 'cuelume.js': [cueJs, 'application/javascript'], 'mona-sans.woff2': [monaSans, 'font/woff2'] };
 import og from '../public/og.png';
 import logo from '../public/logo.png';
 import icon from '../public/icon.png';
-import map from '../public/games/map.webp';
-import num from '../public/games/num.webp';
-import face from '../public/games/face.webp';
-import dahi from '../public/games/dahi.webp';
-import kbq from '../public/games/kbq.webp';
+// key art: a full scene and a square cover per game, the home page scene, and the two halves of the padlock
+import mapArt from '../public/games/map.webp';
+import mapCover from '../public/games/map-s.webp';
+import numArt from '../public/games/num.webp';
+import numCover from '../public/games/num-s.webp';
+import faceArt from '../public/games/face.webp';
+import faceCover from '../public/games/face-s.webp';
+import dahiArt from '../public/games/dahi.webp';
+import dahiCover from '../public/games/dahi-s.webp';
+import kbqArt from '../public/games/kbq.webp';
+import kbqCover from '../public/games/kbq-s.webp';
 import logoArt from '../public/games/logo.webp';
+import logoCover from '../public/games/logo-s.webp';
 import wordArt from '../public/games/word.webp';
+import wordCover from '../public/games/word-s.webp';
 import rangArt from '../public/games/rang.webp';
-const ART = { map, num, face, dahi, kbq, logo: logoArt, word: wordArt, rang: rangArt };
+import rangCover from '../public/games/rang-s.webp';
+import heroArt from '../public/games/hero.webp';
+import podGold from '../public/games/pod-gold.webp';
+import podGoldS from '../public/games/pod-gold-s.webp';
+import podSilver from '../public/games/pod-silver-s.webp';
+import podBronze from '../public/games/pod-bronze-s.webp';
+import podBeam from '../public/games/pod-beam.webp';
+import podLock from '../public/games/pod-lock.webp';
+import lockBody from '../public/games/lock-body.webp';
+import lockShackle from '../public/games/lock-shackle.webp';
+const ART = { 'pod-gold': podGold, 'pod-gold-s': podGoldS, 'pod-silver-s': podSilver, 'pod-bronze-s': podBronze, 'pod-lock': podLock, 'pod-beam': podBeam, map: mapArt, 'map-s': mapCover, num: numArt, 'num-s': numCover, face: faceArt, 'face-s': faceCover, dahi: dahiArt, 'dahi-s': dahiCover, kbq: kbqArt, 'kbq-s': kbqCover, logo: logoArt, 'logo-s': logoCover, word: wordArt, 'word-s': wordCover, rang: rangArt, 'rang-s': rangCover, hero: heroArt, 'lock-body': lockBody, 'lock-shackle': lockShackle };
 import apk from '../public/lock-it-tv.apk';
 import india from '../public/india-states.json';
 const indiaJson = JSON.stringify(india);
@@ -92,8 +112,8 @@ function invitePage(url) {
   const code = (url.searchParams.get('room') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
   if (!code) return page;
   const by = (url.searchParams.get('by') || '').replace(/[^A-Za-z0-9_.]/g, '').slice(0, 16);
-  const title = by ? `${by} has invited you to play Lock It` : 'You’re invited to play Lock It';
-  const desc = `Room ${code} is open. Five desi party games on your phone: guess the city, the number, the star. No app needed.`;
+  const title = by ? `Think you know more than ${by}?` : 'You’re invited to play Lock It';
+  const desc = `Prove it on Lock It. Room ${code} is open: everyone answers at once, then the truth comes out. No app needed.`;
   return page.replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`)
     .replace(/(<meta property="og:title" content=")[^"]*/, `$1${title}`)
     .replace(/(<meta property="og:description" content=")[^"]*/, `$1${desc}`)
@@ -120,14 +140,14 @@ export default {
     if (intro) return serveIntro(req, env, intro[1]);
     if (pathname.startsWith('/api/')) return env.HUB.get(env.HUB.idFromName('global-apac'), { locationHint: 'apac' }).fetch(req);
     if (pathname === '/logo.png' || pathname === '/icon.png' || pathname === '/favicon.ico') return new Response(pathname === '/logo.png' ? logo : icon, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=3600' } });
-    const art = pathname.match(/^\/games\/(map|num|face|dahi|kbq|logo|word|rang)\.webp$/);
-    if (art) return new Response(ART[art[1]], { headers: { 'content-type': 'image/webp', 'cache-control': 'public, max-age=3600' } });
+    const art = ART[pathname.match(/^\/games\/([\w-]+)\.webp$/)?.[1]];
+    if (art) return new Response(art, { headers: { 'content-type': 'image/webp', 'cache-control': 'public, max-age=3600' } });
     if (pathname === '/og.png') return new Response(og, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
     if (pathname === '/india-states.json') return new Response(indiaJson, { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=86400' } });
     // the Android TV app; /tv is short enough to type with a TV remote
     if (pathname === '/tv' || pathname === '/lock-it-tv.apk') return new Response(apk, { headers: { 'content-type': 'application/vnd.android.package-archive', 'content-disposition': 'attachment; filename="lock-it-tv.apk"', 'cache-control': 'no-cache' } });
     const v = VENDOR[pathname.replace('/vendor/', '')]; // self-hosted map + QR libraries, cached for a year
-    if (pathname.startsWith('/vendor/') && v) return new Response(v[0], { headers: { 'content-type': v[1] + '; charset=utf-8', 'cache-control': 'public, max-age=31536000, immutable' } });
+    if (pathname.startsWith('/vendor/') && v) return new Response(v[0], { headers: { 'content-type': v[1] + (v[1].startsWith('font') ? '' : '; charset=utf-8'), 'cache-control': 'public, max-age=31536000, immutable' } });
     if (pathname === '/fx3d.js') return file(fx3d, 'application/javascript; charset=utf-8');
     if (pathname === '/admin') return file(admin, 'text/html; charset=utf-8');
     return pathname === '/style.css' ? file(css, 'text/css; charset=utf-8') : file(invitePage(new URL(req.url)), 'text/html; charset=utf-8'); // every other path is the app
