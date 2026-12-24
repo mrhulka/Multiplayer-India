@@ -3,6 +3,8 @@
 Co-operative murder mysteries for one screen and a room full of friends. Live at https://nobodyleaves.inmyopinion.in
 
 - Play it here: `python3 -m http.server 3990 -d public`, then open http://localhost:3990
+- Check it: `node test.js` proves every case can be solved
+- The home page and its story are in `public/front.js` (styled by `public/front.css`). `public/cases/tea.js` is the short practice case
 - Publish it: `npx wrangler deploy` from this folder (`build.js` packs `public/` into the Worker)
 - Cases live in `public/cases/*.js` (clues, people, questions, the fill-in-the-gaps claim for each part). `public/art/spots.json` records where each clue sits in its room picture
 

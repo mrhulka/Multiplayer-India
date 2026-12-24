@@ -1,0 +1,74 @@
+/* Hallmark · shape: Poster into Pinned into Doors · genre: playful · theme: brand (the game's own Anek, art and case colours) · redesign: full · job: try
+ * paper: oklch(17% 0.016 175) · accent: oklch(82% 0.13 70) · display: Anek 75% wide 800 · body: Anek · hero: Poster · nav: none, the hero's two buttons go to the cases and the how-to · footer: none, the last call closes the page · signature: six carved suspects at poster size who take turns to talk to you
+ * axes: dark/display-condensed/warm · posture: full palette, one field a section: red for the poster and the close, paper for the letter, the dining room's green for play, lamp for practice, and each case in its own room's colour · contrast: pass · fold: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H5 E4 S5 R4 V4 · weakest: E, the old page hid its art under scrims; every picture now runs at full brightness beside its words */
+/* Hallmark · waive 39b · played on a television · control height is read and aimed at from a sofa */
+/* Hallmark · waive 83 · no stock photographs · the pictures are the game itself, its own rooms and cast */
+/* Hallmark · dismissed F17 · four short lines on purpose: the sentence falls beside the letter like a drop */
+/* Hallmark · dismissed 77 · sloplint counts main as one section; the page has eight */
+/* Hallmark · answered F15 · the game's own dialogs in style.css carry their own gaps; the home page uses one */
+:root {
+  --blood: oklch(41% .135 28); --blood-deep: oklch(24% .075 28); --moss: oklch(37% .06 168); --moss-line: oklch(52% .06 168); --snow: oklch(38% .075 255); --rust: oklch(34% .09 32); --cream: oklch(95% .025 88); --cream-2: oklch(88% .03 88); --letter: oklch(93% .032 88); --pen: oklch(26% .025 65); --pen-red: oklch(45% .16 28); --soot: oklch(21% .03 55); --shade: oklch(12% .02 200); --accent: oklch(82% .13 70);
+  --font-display: var(--ui); --font-letter: var(--hand);
+  --space-xs: .5rem; --space-sm: .75rem; --space-md: 1rem; --space-lg: 1.5rem; --space-xl: 2.5rem; --space-2xl: 4rem; --space-3xl: 6rem; --space-4xl: 9rem;
+  --text-lead: 1.3rem; --text-title: clamp(1.9rem, 2.9vw, 3.4rem); --text-section: clamp(2.9rem, 6vw, 7rem); --text-display: clamp(3.2rem, 8.4vw, 10rem);
+  --ease-out: cubic-bezier(.2, .7, .2, 1); --dur-long: 420ms
+}
+.home { --pad: max(clamp(1.15rem, 5vw, 4.5rem), 50vw - 38.5rem); color: var(--cream); overflow-x: clip }
+.home > section { position: relative; padding-inline: var(--pad) }
+.home :is(h1, h2, h3, strong, .beat p, .last > p) { font-family: var(--font-display); font-weight: 800; font-stretch: 75%; line-height: .92; letter-spacing: -.008em; text-wrap: balance; overflow-wrap: break-word; min-width: 0 }
+.home h2 { font-size: var(--text-section) } .home .stop { outline: 0 } .home p { text-wrap: pretty }
+.home .btn { min-height: 3.2rem; font-size: 1.12rem; padding-inline: var(--space-lg) }
+.home .btn:not(.go) { background: none; border-color: currentColor } .home .btn:not(.go):hover { background: var(--shade) }
+
+/* the poster */
+.hero { min-height: 100svh; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 4fr) minmax(0, 8fr); column-gap: var(--space-xl); padding-top: min(4.6vh, var(--space-xl)); background: var(--blood); color: var(--cream); isolation: isolate }
+.home .hero h1 { grid-area: 1 / 1 / 2 / -1; font-size: min(18vw, 36vh); line-height: .8; letter-spacing: -.012em; margin-left: -.03em; text-wrap: nowrap; padding-bottom: .08em }
+.pitch { grid-area: 2 / 1; align-self: center; padding-block: var(--space-lg) } .pitch .lede { font-size: var(--text-lead); line-height: 1.38; margin-bottom: var(--space-md) } .pitch p:not(.lede) { color: var(--cream-2) } .pitch .foot { margin-top: var(--space-lg) }
+.lineup { grid-area: 2 / 2; display: grid; grid-template: minmax(0, 100%) / repeat(6, minmax(0, 1fr)); min-height: 14rem; margin-top: -6vh }
+.lineup button { position: relative; min-width: 0; z-index: 1 } .lineup button:nth-child(even) { z-index: 0 } .lineup .on { z-index: 2 }
+.lineup img { position: absolute; left: 50%; bottom: -1.5%; height: 100%; width: auto; max-width: none; translate: -50% 0; transform-origin: 50% 100%; filter: brightness(.84); transition: filter var(--dur-long), transform var(--dur-long) var(--ease-out) } .lineup button:nth-child(even) img { transform: translateY(-5%) scale(.95) } .lineup .on img { filter: none; transform: scale(1.05) } .lineup button:nth-child(even).on img { transform: scale(1.03) }
+.hero button { scroll-margin-top: 100vh } .lineup button:focus-visible { outline-offset: -4px; border-radius: var(--r) }
+.heard { grid-area: 3 / 1 / 4 / -1; z-index: 3; display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-lg); margin-inline: calc(-1 * var(--pad)); padding: var(--space-lg) var(--pad) var(--space-md); min-height: 5.2rem; background: var(--blood-deep) }
+.heard .line { font-size: clamp(1.15rem, 1.7vw, 1.9rem); line-height: 1.25; font-weight: 600 } .heard .who { flex: none; color: var(--lamp); font-weight: 600 }
+
+/* three nights */
+.stage { position: sticky; top: 0; overflow: hidden } .stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .7s } .stage .on { opacity: 1 }
+.home > .story { padding: 0; isolation: isolate; background: var(--shade) } .story .stage { height: 100vh; z-index: -1 } .story .stage::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 45%, var(--shade)); opacity: .8 }
+.beat { height: 100vh; display: flex; align-items: end; padding: 0 var(--pad) 9vh } .stage + .beat { margin-top: -100vh } .beat p { font-size: var(--text-display); line-height: .88; max-width: 9em }
+
+/* the letter is the whole section */
+.home > .control { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: var(--space-xl); align-items: start; padding-block: var(--space-4xl); background: var(--letter); color: var(--pen) } .control h2 { font-size: var(--text-display); position: sticky; top: var(--space-3xl) }
+.letter { font: 400 1.35rem/1.6 var(--font-letter) } .letter > * + * { margin-top: 1em } .letter strong { display: block; font-size: var(--text-title); line-height: .98; color: var(--pen-red); margin-top: var(--space-md) } .letter .sign { font-size: 2rem }
+
+/* the real game, one step at a time */
+.how { padding-block: var(--space-4xl); background: var(--moss); --edge: var(--moss-line) } .steps { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: var(--space-xl); align-items: start }
+.steps .stage { order: 2; aspect-ratio: 16 / 10; top: calc(50vh - 26vw * .8); max-height: 84vh; border-radius: var(--r); background: var(--panel); box-shadow: 0 0 0 1px var(--edge) } .steps article { min-height: 82vh; display: grid; align-content: center } .steps article > img { display: none } .steps h3 { font-size: var(--text-title); margin-bottom: var(--space-md) } .steps article p { font-size: var(--text-lead); color: var(--cream-2) }
+.aside { font-size: var(--text-title); font-weight: 600; font-stretch: 85%; line-height: 1.14; max-width: 26em; margin-top: var(--space-3xl) }
+
+/* practice */
+.home > .try { --lamp: var(--soot); --on-lamp: var(--cream); display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--space-xl); align-items: center; background: var(--accent); color: var(--soot); min-height: 78vh } .try img { align-self: end; justify-self: center; height: 84vh; max-height: 46vw; width: auto; margin-top: calc(-1 * var(--space-3xl)) } .try div { padding-block: var(--space-3xl) } .try p { font-size: var(--text-lead); max-width: 32em; margin-block: var(--space-lg) }
+
+/* three doors, each lit by its own room */
+.home > .calls { padding: var(--space-4xl) 0 0 } .calls > h2 { margin: 0 var(--pad) var(--space-2xl); font-size: var(--text-display) }
+.case { --ground: var(--moss); position: relative; width: 100%; padding: 0; min-height: 88vh; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); overflow: hidden; background: var(--ground); color: var(--cream) } .case[data-case=nine] { --ground: var(--snow) } .case[data-case=berths] { --ground: var(--rust) }
+.about { display: grid; align-content: center; justify-items: start; gap: var(--space-md); padding: var(--space-2xl) var(--space-xl) var(--space-2xl) var(--pad); font-size: 1.15rem; line-height: 1.45 } .about strong { font-size: var(--text-section) } .about :is(.from, .you) { font-weight: 600 } .about .after { font-family: var(--font-letter) } .about .meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm) var(--space-md); margin-top: var(--space-sm); font-weight: 600 }
+.case .room { grid-area: 1 / 2; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .8s var(--ease-out) } .case:is(:hover, :focus-visible) .room { transform: scale(1.03) } .case:focus-visible { outline-offset: -8px; outline-width: 5px }
+.crowd { display: grid; grid-template: minmax(0, 100%) / repeat(6, minmax(0, 1fr)) } .crowd img { position: relative; height: 100%; width: auto; max-width: none; justify-self: center } .crowd img:nth-child(even) { transform: translateY(-5%) scale(.95); z-index: 0 } .crowd img:nth-child(odd) { z-index: 1 }
+.home .case .btn.go { background: var(--accent); color: var(--soot) } .case .crowd { grid-area: 1 / 2; align-self: end; height: 52%; margin: 0 3% -1.5%; position: relative; z-index: 1 }
+
+/* questions, and the close */
+.ready { padding-block: var(--space-4xl); display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--space-xl); align-items: start } .ready details { border-bottom: 1px solid var(--edge) } .ready summary { cursor: pointer; padding-block: var(--space-md); font-size: 1.5rem; font-weight: 600; list-style: none; display: flex; justify-content: space-between; gap: var(--space-md) } .ready summary::-webkit-details-marker { display: none } .ready summary::after { content: '+'; color: var(--lamp) } .ready [open] summary::after { content: '\2212' } .ready details p { padding-bottom: var(--space-lg); max-width: 36em; font-size: 1.12rem; color: var(--cream-2) }
+.home > .last { min-height: 100vh; display: grid; grid-template-rows: auto auto 1fr; justify-items: start; gap: var(--space-xl); padding-top: 16vh; background: var(--blood); overflow: hidden } .last > p { font-size: var(--text-display); max-width: 11em }
+.last .crowd { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); place-self: end stretch; min-width: 0; height: 50vh; margin: 0 2% -22vh }
+
+@media (max-width: 820px) {
+  :root { --space-2xl: 3rem; --space-3xl: 4rem; --space-4xl: 5rem } 
+  .hero { grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr) } .home .hero h1 { text-wrap: wrap; font-size: min(35.5vw, 27vh) } .pitch { grid-area: 2 / 1; padding-top: var(--space-lg) } .pitch .lede { font-size: 1.15rem } .lineup { grid-area: 3 / 1; min-height: 11rem; margin: 0 -.6rem } .heard { grid-area: 4 / 1; display: grid; gap: 0; min-height: 6.6rem; align-content: start }
+  .home > .control, .home > .try, .ready { grid-template-columns: minmax(0, 1fr); gap: var(--space-xl) } .control h2 { position: static } .letter { font-size: 1.2rem }
+  .steps { display: block } .steps .stage { display: none } .steps article { min-height: 0; margin-top: var(--space-2xl) } .steps article > img { display: block; width: 100%; height: auto; outline: 1px solid var(--edge); border-radius: var(--r); margin-bottom: var(--space-lg) }
+  .try img { height: 20rem; max-height: none; order: 2 } .try div { padding-block: var(--space-3xl) 0 }
+  .case { grid-template-columns: minmax(0, 1fr); min-height: 0 } .about { padding: var(--space-2xl) var(--pad) var(--space-lg) } .case .room { grid-area: 2 / 1; position: static; aspect-ratio: 1 } .home .case .btn.go { background: var(--accent); color: var(--soot) } .case .crowd { grid-area: 2 / 1; height: 46% }
+  .home > .last { min-height: 78vh } .last .crowd { height: 15rem; margin-bottom: -6rem } .last .crowd img:nth-child(n + 9) { display: none } .story .stage img:first-child { object-position: 24% } .steps article > img { aspect-ratio: 1; object-fit: cover; object-position: 0 } .steps article:nth-child(2) > img { object-position: 12% }
+}
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) { .hero { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) } .hero .foot { flex-wrap: nowrap } .home .hero .btn { padding-inline: var(--space-md); font-size: 1rem } .home .hero h1 { font-size: 26vh } .pitch { padding-block: var(--space-xs) } .pitch .lede { font-size: 1.05rem; margin-bottom: var(--space-xs) } .pitch p:not(.lede) { font-size: 1rem } .pitch .foot { margin-top: var(--space-sm) } .heard { min-height: 0; padding-block: var(--space-xs) } .lineup { min-height: 0 } .home .btn { min-height: 2.75rem } }
