@@ -1,0 +1,12 @@
+// Its own small site, separate from Lock It. To publish: npx wrangler deploy (from this folder)
+{
+  "name": "nobody-leaves",
+  "main": ".wrangler/worker.js",
+  "build": { "command": "node build.js" },
+  "rules": [{ "type": "Data", "globs": ["**/public/**"], "fallthrough": false }],
+  "compatibility_date": "2026-01-01",
+  "account_id": "a41578216d6ae44d98f5959b066bc713",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "nobodyleaves.inmyopinion.in", "custom_domain": true }]
+}
