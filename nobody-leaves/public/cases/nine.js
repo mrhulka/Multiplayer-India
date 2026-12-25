@@ -1,7 +1,8 @@
 // Case 2. TRUTH: Justice Mehra bolted Tara out in 2009 and shuts the Room Nine flue from the linen room each January. Tonight's target is Leela, asleep in Room Two, not himself.
 const T = (h, rows) => `<table><tr>${h.map(x => `<th>${x}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</table>`;
 export default {
-  id: 'nine', title: 'The Bell for Room Nine', theme: 'Ghost killings', amb: 'wind', level: 'Harder',
+  id: 'nine', title: 'The Bell for Room Nine', theme: 'Ghost killings', amb: 'wind',
+  front: { level: 2, ground: 'snow', lead: 'bhola', pitch: 'Three deaths in three winters, and a bell that rings by itself. Work out what’s haunting the hotel.', note: 'You’re the detectives, and somebody is already asleep in the room.', says: ['I only write down the bells, sahib.', 'Bhola, night porter'], after: ['The bell hasn’t rung since. Bhola still writes it down every night: nothing.', 'The bell hasn’t rung since. I haven’t asked them about the door.'] },
   blurb: 'Three winters, three guests, one locked room. Each time the old servants’ bell rings just before midnight, and there’s nobody there. It is the eleventh of January again, and someone is asleep in Room Nine.',
   people: {
     devika: { n: 'Devika Thakur', r: 'Owner, 52', shrug: 'I don’t see what that has to do with my hotel.' },

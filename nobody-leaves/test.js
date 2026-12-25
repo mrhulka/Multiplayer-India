@@ -5,6 +5,7 @@ for (const id of ['tea', 'toast', 'nine', 'berths']) {
   const C = (await import(`./public/cases/${id}.js`)).default, all = { ...C.ev, ...C.extra }, have = new Set(), heard = new Set();
   const give = e => { assert(all[e], `${id}: no clue called ${e}`); if (have.has(e)) return; have.add(e); (all[e].also || []).forEach(give); all[e].lock?.opens.forEach(give); };
   assert.equal(C.id, id); for (const p in C.people) { art('who-' + p); assert(C.talk[p], `${id}: ${p} has nothing to say`); }
+  if (id !== 'tea') { const f = C.front; assert([1, 2, 3].includes(f?.level) && C.people[f.lead] && f.pitch && f.note && f.says.length === 2 && f.after.length === C.end.opts.length, id + ': its home page entry is incomplete'); assert(fs.readFileSync('public/front.css', 'utf8').includes(`--${f.ground}: `), `${id}: no colour called ${f.ground}`); }
   for (const p in C.places) { const key = `${C.art || id}-${p}`; art(key); const at = Object.keys(C.places[p].spots).map(e => { const s = spots[key]?.[e]; assert(s && s[0] > 3 && s[0] < 97 && s[1] > 8 && s[1] < 87, `${key}: bad place for ${e}`); return [e, ...s]; }); for (const a of at) for (const b of at) assert(a === b || Math.hypot(a[1] - b[1], a[2] - b[2]) > 4, `${key}: ${a[0]} is on top of ${b[0]}`); }
   for (const e in all) if (all[e].lock) assert.match(all[e].lock.ans, /^\d{4}$/);
   C.acts.forEach((a, i) => { const n = i + 1; assert(C.places[a.img], `${id}: part ${n} starts nowhere`);

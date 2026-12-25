@@ -1,7 +1,8 @@
 // Case 3. The players ARE the suspects: @1 to @6 become their names. TRUTH: @4 (the clinic's night attendant, not a volunteer) smothered Dr Vaidya at 1:17, before everyone drank to forget.
 const T = (h, rows) => `<table><tr>${h.map(x => `<th>${x}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</table>`;
 export default {
-  id: 'berths', title: 'Six Berths', theme: 'Who in the room is the killer?', amb: 'train', level: 'Hardest', cast: 6, killer: 4,
+  id: 'berths', title: 'Six Berths', theme: 'Who in the room is the killer?', amb: 'train', cast: 6, killer: 4,
+  front: { level: 3, ground: 'rust', lead: 'p1', pitch: 'The suspects are you. Type in your own names, because one of your friends did it.', note: 'You’re solving each other, and even the killer doesn’t know.', says: ['Nothing comes. Only the sound of the wheels.', 'One of you'], after: ['They kept the tape. They let you keep the note.', 'I still have the log of your call. I haven’t shown it to anyone.'] },
   blurb: 'You wake up on a night train. There’s a dead man in cabin seven, and none of you can remember the last four hours. One of you killed him. It’s somebody in this room, and even they don’t know.',
   names: ['Anand', 'Bela', 'Cyrus', 'Diya', 'Elias', 'Farah'],
   people: {

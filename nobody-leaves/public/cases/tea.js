@@ -1,6 +1,6 @@
 // The practice call. TRUTH: Zoya came in from the snow, sat in Bhola's chair and drank his tea.
 export default {
-  id: 'tea', art: 'nine', title: 'Bhola’s Tea', theme: 'Practice call', amb: 'wind', level: 'A few minutes',
+  id: 'tea', art: 'nine', title: 'Bhola’s Tea', theme: 'Practice call', amb: 'wind',
   blurb: 'A hotel in the snow, a night porter, and a cup that was full four minutes ago.',
   people: {
     bhola: { n: 'Bhola', r: 'Night porter. The victim', shrug: 'I only know that it was full, sahib.' },

@@ -1,7 +1,9 @@
 // Case 1. TRUTH: Dr Farida crushed heart tablets into Vasant's 5 pm flask, hours before the toast, then told everyone the poison was quick.
 const T = (h, rows) => `<table><tr>${h.map(x => `<th>${x}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</table>`;
 export default {
-  id: 'toast', title: 'The Last Toast', theme: 'Murder mystery', amb: 'rain', level: 'Start here',
+  id: 'toast', title: 'The Last Toast', theme: 'Murder mystery', amb: 'rain',
+  // the home page's entry for this game. level: 1 easy, 2 medium, 3 hard. ground: a colour token in front.css. after: Control's note once it's solved, by the ending chosen
+  front: { level: 1, ground: 'moss', lead: 'farida', pitch: 'Six suspects, one dinner and one dead man. Check every alibi, then name the killer.', note: 'You’re the detectives. The answer is all in the house if you read it properly.', says: ['Oh, thank goodness. Can you see us?', 'Dr Farida Mistry'], after: ['The book came out. Everybody in Kodagu has read it, and nobody will say so.', 'It’s with the court now. The estate is very quiet this year.'] },
   blurb: 'A coffee planter lifts his glass, promises to tell the truth in the morning, and is dead ten minutes later. The bridge is out. Everyone who was at the table is still in the house.',
   people: {
     farida: { n: 'Dr Farida Mistry', r: 'Family doctor, 66', shrug: 'I’m a doctor, dear, not a detective. That means nothing to me.' },
