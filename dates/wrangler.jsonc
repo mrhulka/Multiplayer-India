@@ -1,0 +1,14 @@
+// Third Wheel, its own small site. To publish: npx wrangler deploy (from this folder)
+{
+  "name": "third-wheel",
+  "main": ".wrangler/worker.js",
+  "build": { "command": "node build.js", "watch_dir": "public" },
+  "rules": [{ "type": "Data", "globs": ["**/public/**"], "fallthrough": false }],
+  "compatibility_date": "2026-01-01",
+  "account_id": "a41578216d6ae44d98f5959b066bc713",
+  "workers_dev": false,
+  "preview_urls": false,
+  "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  "routes": [{ "pattern": "dates.inmyopinion.in", "custom_domain": true }]
+}
