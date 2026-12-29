@@ -56,7 +56,7 @@ const moves = {
   art: (S, m) => { const g = S.g; if (S.game !== 'draw' || g.phase !== 'draw' || !seat(m.who) || g.art[m.who] || !okArt(m.art)) return; g.art[m.who] = m.art; if (!g.art.includes(null)) g.phase = 'show'; return true; },
   hang: (S, m) => { const g = S.g; if (S.game !== 'draw' || g.phase !== 'show' || g.vote !== null || !int(m.v, -1, 1)) return; g.vote = m.v; if (m.v >= 0) { give(S, m.v, 3); S.facts.wall.push({ by: m.v, art: g.art[m.v], as: g.round ? g.twist : -1 }); } return true; },
 
-  thumb: (S, m) => { const g = S.g; if (S.game !== 'hold' || !seat(m.who)) return; if (g.phase === 'ready') { g.down[m.who] = !!m.on; if (g.down[0] && g.down[1]) { g.phase = 'on'; return true; } return 'quiet'; }
+  thumb: (S, m) => { const g = S.g; if (S.game !== 'hold' || !seat(m.who)) return; if (g.phase === 'ready') { g.down[m.who] = !!m.on; if (g.down[0] && g.down[1]) g.phase = 'on'; return 'quiet'; }
     if (g.phase === 'on' && !m.on) { g.phase = 'show'; g.loser = m.who; give(S, 1 - m.who, 2); return true; } },
   held: S => { if (S.game !== 'hold' || S.g.phase !== 'on') return; S.g.phase = 'show'; S.g.loser = null; give(S, 0, 1); give(S, 1, 1); return true; },
 
@@ -75,8 +75,9 @@ const moves = {
 };
 const show = S => { const g = S.g, c = g.cards[g.round]; g.phase = 'show'; if (g.pick[0] < 0 || g.pick[1] < 0) return; if (g.pick[0] === g.pick[1]) g.hits++; else S.facts.clash.push({ card: c, pick: [...g.pick] }); };
 
+const TOGETHER = ['pick', 'dial', 'art', 'heat']; // both people do these at once, so the step waits for the second one. Otherwise answers sent in the same instant would cancel each other
 export const reduce = (S, m) => { if (!m || !Object.hasOwn(moves, m.t) || (m.t !== 'name' && m.step !== S.step) || S.g?.intro && !['go', 'menu', 'name'].includes(m.t)) return S;
-  const N = structuredClone(S), done = moves[m.t](N, m, rng(m.seed | 0)); if (!done) return S; if (done !== 'quiet' && m.t !== 'name') N.step++; return N; };
+  const N = structuredClone(S), done = moves[m.t](N, m, rng(m.seed | 0)); if (!done) return S; if (done !== 'quiet' && m.t !== 'name' && !(TOGETHER.includes(m.t) && N.g.phase === S.g.phase)) N.step++; return N; };
 
 // ---- what to say when a game ends ----
 export const leader = p => p[0] === p[1] ? -1 : p[0] > p[1] ? 0 : 1;

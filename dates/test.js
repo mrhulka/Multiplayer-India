@@ -12,6 +12,8 @@ for (let n = 0; n < 500; n++) {
   go({ t: 'bye' }); assert(S.bye); assert.equal(S.score[0] + S.score[1], S.log.reduce((a, l) => a + (l.pts ? l.pts[0] + l.pts[1] : 0), 0));
   let T = fresh(); for (const m of log) T = reduce(T, m); assert.deepEqual(T, S, 'two phones disagree');
 }
+for (const [game, a, b] of [['brain', { t: 'pick', v: 0 }, { t: 'pick', v: 1 }], ['read', { t: 'dial', v: 9 }, { t: 'dial', v: 90 }], ['draw', { t: 'art', art: [[1, 2]] }, { t: 'art', art: [[3, 4]] }], ['burn', { t: 'heat', v: 2 }, { t: 'heat', v: 1 }]]) for (const flip of [0, 1]) { // both phones answer in the same instant, in either order
+  const S = [{ t: 'start', game, seed: 1, step: 0 }, { t: 'go', step: 1 }].reduce(reduce, fresh()), one = { ...a, who: flip, step: S.step, seed: 1 }, T = reduce(S, one); assert.equal(reduce(T, one), T, 'a doubled tap counted twice'); assert.equal(needs(T).length, 1); const both = reduce(T, { ...b, who: 1 - flip, step: S.step, seed: 1 }); assert.notEqual(both.g.phase, T.g.phase, game + ' lost an answer'); }
 for (const bad of [null, {}, { t: 'constructor' }, { t: 'dial', who: 0, v: 1e9, step: 0 }, { t: 'start', game: '__proto__', step: 0 }, { t: 'name', who: 7, name: 'x' }]) { const S = fresh(); assert.equal(reduce(S, bad), S); }
 assert(!okArt([[300]]) && !okArt('x') && okArt([[0, 255]]));
 const fits = (list, max, what) => list.forEach(s => assert(s.length <= max && !/[—–]/.test(s), `${what} is too long or has a dash: ${s}`)), uniq = (l, w) => assert.equal(new Set(l.map(String)).size, l.length, w + ' repeats itself');
