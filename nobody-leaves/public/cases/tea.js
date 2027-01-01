@@ -30,7 +30,7 @@ export default {
   acts: [{
     n: 'The empty cup', at: '9:06 pm', img: 'lobby',
     open: [['', 'The Snowline Hotel, 9 January 2019. A quiet night.'], ['', 'Once a winter, Control asks every house on the line to make a practice call, to be sure that somebody picks up.', 'phone'], ['', 'Bhola, the night porter, takes this very seriously. He’s found a crime to report.'], ['bhola', 'You can see me? Good. Somebody has drunk my tea.'], ['', 'Open the glowing rings to see what’s there. Ask people about it, and show them what you’ve found. When you all agree, choose “Say what happened”.']],
-    board: { t: '{0} drank the tea. It can’t have been Sonam, because {1}. And we know somebody had just come in from the snow, because {2}.', s: [['who', 'Zoya'], ['cup', 'the cup is spotless'], ['chair', 'the chair is wet']] },
+    board: { t: '{0} drank the tea. It can’t have been Sonam, because {1}. And we know somebody had just come in from the snow, because {2}.', s: [['who', 'Zoya', 'chair'], ['cup', 'the cup is spotless', 'cup'], ['chair', 'the chair is wet', 'chair']] },
     hints: ['Everything Sonam touches goes black. Have another look at the cup.', 'Somebody says they haven’t sat down all evening. Open the chair, then show it to them.'],
     close: [['zoya', 'It was really good tea, if that helps.'], ['bhola', 'It was my tea.'], ['', 'And that’s all there is to it. Look round, ask, catch them out, agree. The real calls take longer, and nobody can put the kettle on and start again.']],
   }],

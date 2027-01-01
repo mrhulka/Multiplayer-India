@@ -1,6 +1,8 @@
-// node test.js: proves every case can be solved, and that every clue, person and picture it mentions exists
+// node test.js: proves every case can be solved, that every answer rests on a clue you can have by then, and that every clue, person and picture it mentions exists
 import fs from 'node:fs'; import assert from 'node:assert';
 const spots = JSON.parse(fs.readFileSync('public/art/spots.json')), art = f => assert(fs.existsSync(`public/art/${f}.webp`), 'no picture ' + f);
+// Enter in the names form presses the form's first submit button, so Back must not be one
+assert.match(fs.readFileSync('public/game.js', 'utf8'), /<button type="button"[^>]*data-do="back"/);
 for (const id of ['tea', 'toast', 'nine', 'berths']) {
   const C = (await import(`./public/cases/${id}.js`)).default, all = { ...C.ev, ...C.extra }, have = new Set(), heard = new Set();
   const give = e => { assert(all[e], `${id}: no clue called ${e}`); if (have.has(e)) return; have.add(e); (all[e].also || []).forEach(give); all[e].lock?.opens.forEach(give); };
@@ -12,7 +14,7 @@ for (const id of ['tea', 'toast', 'nine', 'berths']) {
     for (const p of Object.values(C.places)) if ((p.act || 1) <= n) for (const [e, from] of Object.entries(p.spots)) if (from <= n) give(e);
     (a.event?.gives || []).forEach(give);
     for (let size = -1; size !== have.size + heard.size;) { size = have.size + heard.size; for (const p in C.talk) C.talk[p].forEach(([from, , , o = {}], q) => { (o.needs || []).forEach(e => assert(all[e], `${id}: ${p} needs missing ${e}`)); if (from <= n && (o.needs || []).every(e => have.has(e))) { heard.add(p + q); (o.gives || []).forEach(give); } }); }
-    for (const [bank, right] of a.board.s) assert(C.banks[bank]?.includes(right), `${id} part ${n}: “${right}” isn’t on offer`); assert.equal(new Set(a.board.t.match(/\{\d+\}/g)).size, a.board.s.length); assert(a.hints.length && a.close.length && a.open.length); });
+    for (const [bank, right, proof] of a.board.s) { assert(C.banks[bank]?.includes(right), `${id} part ${n}: “${right}” isn’t on offer`); assert(proof, `${id} part ${n}: nothing proves “${right}”`); for (const e of proof.split(' ')) assert(have.has(e), `${id} part ${n}: “${right}” rests on ${e}, which nobody can have yet`); } assert.equal(new Set(a.board.t.match(/\{\d+\}/g)).size, a.board.s.length); assert(a.hints.length && a.close.length && a.open.length); });
   const talks = Object.entries(C.talk).flatMap(([p, q]) => q.map((_, i) => p + i)); assert.deepEqual(talks.filter(t => !heard.has(t)), [], id + ': lines nobody can hear'); assert.deepEqual(Object.keys(all).filter(e => !have.has(e)), [], id + ': clues nobody can find'); assert(C.end.opts.length > 1);
   console.log(`${id}: solvable. ${have.size} clues, ${talks.length} conversations, ${C.acts.length} part${C.acts.length > 1 ? 's' : ''}`);
 }

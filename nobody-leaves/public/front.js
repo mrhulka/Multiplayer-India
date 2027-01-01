@@ -12,7 +12,7 @@ const play = (i, cls = 'loading="lazy"') => `<img src="art/play-${i + 1}.webp" a
 export const front = ({ CASES, saves, clockLen }) => {
   const games = CASES.filter(c => c.front).sort((a, b) => a.front.level - b.front.level), done = games.every(c => saves[c.id]?.solved), on = games.find(c => saves[c.id]?.act && !saves[c.id].solved), tea = CASES.find(c => c.id === 'tea');
   const go = (c, label) => `<button class="btn go" data-do="case" data-v="${CASES.indexOf(c)}">${label}</button>`, to = (id, label, cls = '') => `<button class="btn ${cls}" data-do="jump" data-v="${id}">${label}</button>`;
-  const who = p => `<img src="art/who-${p}.webp" alt="" width="480" height="600">`, folk = c => Object.keys(c.people).slice(0, 6).map(who).join(''), room = c => `<img src="art/${c.art || c.id}-${c.acts[0].img}.webp" alt="" width="1920" height="1080">`;
+  const who = p => `<img src="art/who-${p}.webp" alt="" width="640" height="800">`, folk = c => Object.keys(c.people).slice(0, 6).map(who).join(''), room = c => `<img src="art/${c.art || c.id}-${c.acts[0].img}.webp" alt="" width="1920" height="1080">`;
   const pawns = (...n) => `<div class="pawns">${n.map(i => who('p' + i)).join('')}</div>`;
   return `<div class="home">
 <section class="hero">
